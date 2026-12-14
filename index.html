@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClipPulse AI — Long-Form to Viral Shorts Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#07090E',
+                        slateDark: '#0D111A',
+                        panel: '#121824',
+                        panelBorder: '#1E2738',
+                        brandViolet: '#7C3AED',
+                        brandCyan: '#06B6D4',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        shimmer: {
+                            '0%': { backgroundPosition: '-200% 0' },
+                            '100%': { backgroundPosition: '200% 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbars for Creator Studio Feel */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0D111A;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1E2738;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #1E2738;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #7C3AED, #06B6D4);
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(124, 58, 237, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Glassmorphism utility */
+        .glass-panel {
+            background: rgba(18, 24, 36, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        /* Caption Pop Animation */
+        @keyframes wordPop {
+            0% { transform: scale(0.85); opacity: 0.7; }
+            60% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .caption-pop {
+            animation: wordPop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="bg-obsidian text-slate-100 font-sans antialiased selection:bg-brandViolet selection:text-white min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-panelBorder px-4 lg:px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brandViolet to-brandCyan flex items-center justify-center shadow-lg shadow-brandViolet/30">
+                <i data-lucide="scissors" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-display font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-cyan-300 bg-clip-text text-transparent">ClipPulse AI</span>
+                    <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-brandViolet/20 text-violet-300 border border-brandViolet/30">Studio v2.6</span>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Trend-Synced Long-to-Short Video Engine</p>
+            </div>
+        </div>
+
+        <!-- Center Status Pill -->
+        <div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slateDark border border-panelBorder text-xs text-slate-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Real-Time Trend Index:</span>
+            <span id="headerTrendBadge" class="font-semibold text-cyan-400">YouTube Shorts (Live)</span>
+        </div>
+
+        <!-- Right Actions -->
+        <div class="flex items-center gap-2.5">
+            <button onclick="openToast('All project settings auto-saved to browser workspace.', 'info')" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slateDark hover:bg-slate-800 border border-panelBorder text-xs font-medium text-slate-300 transition">
+                <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Synced</span>
+            </button>
+            <button id="topGenerateBtn" onclick="startAIGeneration()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brandViolet to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-brandViolet/30 transition transform active:scale-95">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Generate Viral Shorts</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Studio Workspace -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 lg:p-5 max-w-[1800px] w-full mx-auto">
+
+        <!-- COLUMN 1: Source Media & Repurposing Controls (Left - 3 cols on lg) -->
+        <section class="lg:col-span-3 flex flex-col gap-4">
+            
+            <!-- 1. Video Source Input Card -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="film" class="w-4 h-4 text-brandCyan"></i>
+                        1. Source Long-Form Video
+                    </h2>
+                    <span class="text-[11px] font-mono text-slate-400" id="sourceDurationLabel">48:20</span>
+                </div>
+
+                <!-- Drag & Drop / File Upload Zone -->
+                <label id="dropZone" for="videoUploadInput" class="group relative border-2 border-dashed border-slate-700 hover:border-brandCyan/70 rounded-xl p-3.5 text-center cursor-pointer transition bg-slateDark/60 hover:bg-slateDark">
+                    <input type="file" id="videoUploadInput" accept="video/*" class="hidden" onchange="handleFileUpload(event)">
+                    <div class="flex flex-col items-center gap-1.5">
+                        <div class="w-8 h-8 rounded-lg bg-slate-800 group-hover:bg-brandCyan/20 flex items-center justify-center transition">
+                            <i data-lucide="upload-cloud" class="w-4 h-4 text-slate-300 group-hover:text-brandCyan"></i>
+                        </div>
+                        <p class="text-xs font-medium text-slate-200">Drop MP4/MOV or <span class="text-brandCyan underline">browse</span></p>
+                        <p class="text-[10px] text-slate-400">Up to 4K • Auto-transcribes & tracks faces</p>
+                    </div>
+                </label>
+
+                <!-- Pre-Loaded Sample Videos -->
+                <div class="space-y-1.5">
+                    <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Or Test Sample Streams</p>
+                    <div id="sampleList" class="space-y-1.5">
+                        <!-- Sample 1 -->
+                        <button onclick="selectSample(0)" id="sample-btn-0" class="sample-btn w-full text-left p-2.5 rounded-xl border border-brandViolet bg-brandViolet/15 transition flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="mic" class="w-4 h-4 text-white"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-white truncate">Tech Founders Podcast Ep. 42</p>
+                                <p class="text-[10px] text-slate-400 truncate">AI Agents & Future of Work • 48:20</p>
+                            </div>
+                        </button>
+
+                        <!-- Sample 2 -->
+                        <button onclick="selectSample(1)" id="sample-btn-1" class="sample-btn w-full text-left p-2.5 rounded-xl border border-panelBorder bg-slateDark/70 hover:bg-slate-800/80 transition flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="utensils" class="w-4 h-4 text-white"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-slate-200 truncate">4K Tokyo Street Food & Nightlife</p>
+                                <p class="text-[10px] text-slate-400 truncate">Shinjuku Neon Culinary Tour • 24:15</p>
+                            </div>
+                        </button>
+
+                        <!-- Sample 3 -->
+                        <button onclick="selectSample(2)" id="sample-btn-2" class="sample-btn w-full text-left p-2.5 rounded-xl border border-panelBorder bg-slateDark/70 hover:bg-slate-800/80 transition flex items-center gap-2.5">
+                            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="terminal" class="w-4 h-4 text-white"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-semibold text-slate-200 truncate">Full-Stack App in 30 Mins</p>
+                                <p class="text-[10px] text-slate-400 truncate">Next.js + AI SaaS Build • 31:05</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Time Length & Frame Ratio Controls -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4">
+                <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-4 h-4 text-brandViolet"></i>
+                    2. Format & Duration Rules
+                </h2>
+
+                <!-- Target Time Length -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-slate-300">Target Clip Length</label>
+                        <span id="durationBadge" class="text-xs font-mono font-bold text-brandCyan bg-brandCyan/10 px-2 py-0.5 rounded-md border border-brandCyan/30">30s (Fast-Paced)</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="setDuration(15)" id="dur-15" class="dur-btn py-1.5 rounded-lg text-xs font-semibold border border-panelBorder bg-slateDark text-slate-300 hover:border-slate-500 transition">15s</button>
+                        <button onclick="setDuration(30)" id="dur-30" class="dur-btn py-1.5 rounded-lg text-xs font-semibold border border-brandCyan bg-brandCyan/20 text-white transition">30s</button>
+                        <button onclick="setDuration(60)" id="dur-60" class="dur-btn py-1.5 rounded-lg text-xs font-semibold border border-panelBorder bg-slateDark text-slate-300 hover:border-slate-500 transition">60s</button>
+                        <button onclick="setDuration(90)" id="dur-90" class="dur-btn py-1.5 rounded-lg text-xs font-semibold border border-panelBorder bg-slateDark text-slate-300 hover:border-slate-500 transition">90s</button>
+                    </div>
+                    <!-- Custom Slider -->
+                    <div class="pt-1">
+                        <input type="range" id="customDurationSlider" min="10" max="180" value="30" oninput="setDuration(parseInt(this.value))" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                            <span>10s Hook</span>
+                            <span>90s Story</span>
+                            <span>180s Deep</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aspect Ratio Selector -->
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-slate-300 block">Video Frame Ratio</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setAspectRatio('9:16')" id="ratio-9:16" class="ratio-btn p-2 rounded-xl border border-brandViolet bg-brandViolet/20 text-left flex items-center gap-2.5 transition">
+                            <div class="w-3.5 h-6 border-2 border-brandViolet rounded-sm shrink-0"></div>
+                            <div>
+                                <div class="text-xs font-bold text-white">9:16 Vertical</div>
+                                <div class="text-[10px] text-slate-400">Shorts / Reels / TikTok</div>
+                            </div>
+                        </button>
+                        <button onclick="setAspectRatio('1:1')" id="ratio-1:1" class="ratio-btn p-2 rounded-xl border border-panelBorder bg-slateDark hover:border-slate-600 text-left flex items-center gap-2.5 transition">
+                            <div class="w-4 h-4 border-2 border-slate-400 rounded-sm shrink-0"></div>
+                            <div>
+                                <div class="text-xs font-bold text-slate-200">1:1 Square</div>
+                                <div class="text-[10px] text-slate-400">LinkedIn / IG Feed</div>
+                            </div>
+                        </button>
+                        <button onclick="setAspectRatio('4:5')" id="ratio-4:5" class="ratio-btn p-2 rounded-xl border border-panelBorder bg-slateDark hover:border-slate-600 text-left flex items-center gap-2.5 transition">
+                            <div class="w-3.5 h-4.5 border-2 border-slate-400 rounded-sm shrink-0"></div>
+                            <div>
+                                <div class="text-xs font-bold text-slate-200">4:5 Portrait</div>
+                                <div class="text-[10px] text-slate-400">Meta / FB Feed</div>
+                            </div>
+                        </button>
+                        <button onclick="setAspectRatio('16:9')" id="ratio-16:9" class="ratio-btn p-2 rounded-xl border border-panelBorder bg-slateDark hover:border-slate-600 text-left flex items-center gap-2.5 transition">
+                            <div class="w-6 h-3.5 border-2 border-slate-400 rounded-sm shrink-0"></div>
+                            <div>
+                                <div class="text-xs font-bold text-slate-200">16:9 Wide</div>
+                                <div class="text-[10px] text-slate-400">X / YT Highlights</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- AI Auto-Face Tracking Toggle -->
+                <div class="flex items-center justify-between pt-2 border-t border-panelBorder">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i data-lucide="scan-face" class="w-3.5 h-3.5 text-brandCyan"></i>
+                            AI Subject & Face Tracking
+                        </p>
+                        <p class="text-[10px] text-slate-400">Auto-centers active speaker in frame</p>
+                    </div>
+                    <button id="faceTrackToggle" onclick="toggleFaceTracking()" class="w-11 h-6 rounded-full bg-brandCyan p-0.5 transition-colors relative">
+                        <span id="faceTrackKnob" class="block w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Target Platform & Trend Engine -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
+                <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                    <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+                    3. Target Platform Algorithm
+                </h2>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button onclick="setPlatform('youtube')" id="plat-youtube" class="plat-btn py-2 px-2 rounded-xl border border-rose-500/60 bg-rose-500/15 text-xs font-semibold text-white flex flex-col items-center gap-1 transition">
+                        <i data-lucide="youtube" class="w-4 h-4 text-rose-400"></i>
+                        <span>YT Shorts</span>
+                    </button>
+                    <button onclick="setPlatform('tiktok')" id="plat-tiktok" class="plat-btn py-2 px-2 rounded-xl border border-panelBorder bg-slateDark text-xs font-semibold text-slate-300 hover:border-slate-600 flex flex-col items-center gap-1 transition">
+                        <i data-lucide="music-2" class="w-4 h-4 text-cyan-400"></i>
+                        <span>TikTok</span>
+                    </button>
+                    <button onclick="setPlatform('instagram')" id="plat-instagram" class="plat-btn py-2 px-2 rounded-xl border border-panelBorder bg-slateDark text-xs font-semibold text-slate-300 hover:border-slate-600 flex flex-col items-center gap-1 transition">
+                        <i data-lucide="instagram" class="w-4 h-4 text-fuchsia-400"></i>
+                        <span>IG Reels</span>
+                    </button>
+                    <button onclick="setPlatform('linkedin')" id="plat-linkedin" class="plat-btn py-2 px-2 rounded-xl border border-panelBorder bg-slateDark text-xs font-semibold text-slate-300 hover:border-slate-600 flex flex-col items-center gap-1 transition">
+                        <i data-lucide="linkedin" class="w-4 h-4 text-sky-400"></i>
+                        <span>LinkedIn</span>
+                    </button>
+                    <button onclick="setPlatform('twitter')" id="plat-twitter" class="plat-btn py-2 px-2 rounded-xl border border-panelBorder bg-slateDark text-xs font-semibold text-slate-300 hover:border-slate-600 flex flex-col items-center gap-1 transition col-span-2">
+                        <i data-lucide="twitter" class="w-4 h-4 text-slate-200"></i>
+                        <span>X / Twitter Video</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUMN 2: Center Interactive Framing Stage & AI Pipeline (Center - 5 cols on lg) -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- Stage Header Bar -->
+            <div class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-md bg-brandViolet/20 border border-brandViolet/40 text-violet-300 text-[11px] font-mono font-semibold" id="previewModeBadge">LIVE CROP & CAPTION PREVIEW</span>
+                    <span class="text-xs text-slate-400 truncate max-w-[180px] sm:max-w-[240px]" id="activeClipTitleDisplay">Tech Founders Podcast Ep. 42</span>
+                </div>
+
+                <!-- Caption Aesthetic Switcher -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] text-slate-400">Captions:</span>
+                    <select id="captionStyleSelect" onchange="setCaptionStyle(this.value)" class="bg-slateDark border border-panelBorder text-xs text-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-brandCyan">
+                        <option value="hormozi">Hormozi Bold Pop</option>
+                        <option value="neon">Kinetic Cyber Neon</option>
+                        <option value="minimal">Minimalist Clean</option>
+                        <option value="cinema">Editorial Serif</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Main Visual Viewport (Simulated 16:9 Source with Dynamic Aspect Ratio Mask) -->
+            <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col items-center justify-center relative min-h-[420px] sm:min-h-[480px] overflow-hidden bg-gradient-to-b from-slateDark to-obsidian">
+                
+                <!-- Aspect Ratio & Tracking HUD Top Overlay -->
+                <div class="w-full flex items-center justify-between text-[11px] font-mono text-slate-400 mb-3 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1 text-emerald-400">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                            REC 60FPS
+                        </span>
+                        <span>•</span>
+                        <span id="hudRatioText" class="text-white font-semibold">FRAME: 9:16</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="hudTrackingText" class="text-brandCyan">AI FACE-LOCK: ON</span>
+                    </div>
+                </div>
+
+                <!-- Canvas / Video Stage Container -->
+                <div id="stageContainer" class="relative w-full flex-1 flex items-center justify-center overflow-hidden rounded-xl bg-black/80 border border-slate-800/80 shadow-2xl">
+                    <!-- Real HTML5 Video Element (Hidden unless user uploads a real local file) -->
+                    <video id="uploadedVideoEl" class="hidden w-full h-full object-cover" loop muted playsinline></video>
+                    
+                    <!-- High-FPS Procedural Canvas Simulation for Sample Videos & AI Overlay -->
+                    <canvas id="studioCanvas" class="w-full h-full block"></canvas>
+
+                    <!-- Dynamic Aspect-Ratio Safe-Zone Mask Overlay -->
+                    <div id="cropFrameOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center transition-all duration-300">
+                        <!-- The active crop window box -->
+                        <div id="activeCropBox" class="relative border-2 border-brandCyan shadow-[0_0_0_9999px_rgba(7,9,14,0.72)] transition-all duration-300 flex flex-col justify-between p-3" style="aspect-ratio: 9/16; height: 92%;">
+                            <!-- Corner Reticles -->
+                            <div class="flex justify-between items-start">
+                                <span class="w-3 h-3 border-t-2 border-l-2 border-white"></span>
+                                <span class="px-1.5 py-0.5 rounded bg-brandCyan/90 text-obsidian font-mono font-bold text-[9px] tracking-wider" id="cropBadgeLabel">9:16 SAFE ZONE</span>
+                                <span class="w-3 h-3 border-t-2 border-r-2 border-white"></span>
+                            </div>
+
+                            <!-- Simulated Face Tracking Bounding Box -->
+                            <div id="faceTrackingBox" class="mx-auto my-auto w-24 h-28 border border-dashed border-emerald-400/80 rounded-xl flex flex-col items-center justify-between p-1 transition-transform duration-150">
+                                <span class="text-[8px] font-mono bg-emerald-500/20 text-emerald-300 px-1 rounded">SPEAKER 99.4%</span>
+                                <div class="w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                            </div>
+
+                            <!-- Dynamic Animated Caption Overlay inside Safe Zone -->
+                            <div class="mb-4 text-center px-2">
+                                <div id="liveCaptionContainer" class="inline-block px-3 py-1.5 rounded-lg font-display font-extrabold text-base sm:text-lg uppercase tracking-tight leading-tight transition-all">
+                                    <span class="text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">THIS CHANGES </span>
+                                    <span class="text-yellow-300 bg-brandViolet/80 px-1.5 rounded">EVERYTHING</span>
+                                </div>
+                            </div>
+
+                            <!-- Bottom Reticles -->
+                            <div class="flex justify-between items-end">
+                                <span class="w-3 h-3 border-b-2 border-l-2 border-white"></span>
+                                <span class="text-[9px] font-mono text-slate-300/80" id="cropResolutionLabel">1080 × 1920</span>
+                                <span class="w-3 h-3 border-b-2 border-r-2 border-white"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Generation Processing Overlay (Hidden by default) -->
+                    <div id="aiPipelineOverlay" class="hidden absolute inset-0 bg-obsidian/90 backdrop-blur-md z-30 flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brandViolet to-brandCyan p-0.5 mb-4 animate-spin">
+                            <div class="w-full h-full bg-obsidian rounded-2xl flex items-center justify-center">
+                                <i data-lucide="cpu" class="w-6 h-6 text-brandCyan"></i>
+                            </div>
+                        </div>
+                        <h3 class="font-display font-bold text-lg text-white mb-1">ClipPulse Neural Engine Active</h3>
+                        <p id="pipelineStepText" class="text-xs text-brandCyan font-mono mb-4">Initializing audio waveform analysis...</p>
+                        
+                        <!-- Progress Bar -->
+                        <div class="w-full max-w-xs h-2 bg-slate-800 rounded-full overflow-hidden mb-3">
+                            <div id="pipelineProgressBar" class="h-full bg-gradient-to-r from-brandViolet to-brandCyan w-0 transition-all duration-300"></div>
+                        </div>
+
+                        <!-- Pipeline Checklist -->
+                        <div class="w-full max-w-xs space-y-1.5 text-left text-[11px] font-mono">
+                            <div id="step-1" class="flex items-center gap-2 text-slate-400">
+                                <i data-lucide="circle-dot" class="w-3.5 h-3.5"></i>
+                                <span>1. Whisper-V3 Speech & Hook Transcription</span>
+                            </div>
+                            <div id="step-2" class="flex items-center gap-2 text-slate-500">
+                                <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+                                <span>2. Viral Retention & Emotion Peak Scoring</span>
+                            </div>
+                            <div id="step-3" class="flex items-center gap-2 text-slate-500">
+                                <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+                                <span>3. Platform Trend & Pacing Alignment</span>
+                            </div>
+                            <div id="step-4" class="flex items-center gap-2 text-slate-500">
+                                <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+                                <span>4. Auto-Reframing & Kinetic Captions</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline & Playback Scrubber Bar -->
+                <div class="w-full mt-3 pt-2 border-t border-panelBorder flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-3">
+                        <button id="playPauseBtn" onclick="togglePlayback()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center transition">
+                            <i data-lucide="pause" id="playPauseIcon" class="w-4 h-4"></i>
+                        </button>
+                        
+                        <!-- Simulated Timeline Waveform + Highlight Markers -->
+                        <div class="flex-1 relative h-7 bg-slateDark rounded-lg border border-panelBorder overflow-hidden flex items-center px-2 cursor-pointer" onclick="scrubTimeline(event)">
+                            <div id="waveformBars" class="w-full h-4 flex items-center justify-between gap-[2px] opacity-60"></div>
+                            <!-- Active Clip Highlight Window on Timeline -->
+                            <div id="timelineHighlightRegion" class="absolute top-0 bottom-0 left-[18%] w-[22%] bg-brandViolet/30 border-x-2 border-brandCyan pointer-events-none"></div>
+                            <!-- Playhead -->
+                            <div id="timelinePlayhead" class="absolute top-0 bottom-0 left-[24%] w-0.5 bg-white shadow-[0_0_8px_#fff] pointer-events-none"></div>
+                        </div>
+
+                        <span id="timecodeDisplay" class="text-xs font-mono text-slate-300 shrink-0">04:12 / 04:42</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Big Action CTA Banner -->
+            <button onclick="startAIGeneration()" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-brandViolet via-purple-600 to-brandCyan hover:opacity-95 text-white font-display font-bold text-sm sm:text-base shadow-xl shadow-brandViolet/25 flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]">
+                <i data-lucide="wand-2" class="w-5 h-5"></i>
+                <span>Generate Viral Shorts for <span id="ctaPlatformName">YouTube Shorts</span> (<span id="ctaDurationLabel">30s</span> • <span id="ctaRatioLabel">9:16</span>)</span>
+            </button>
+        </section>
+
+        <!-- COLUMN 3: Live Platform Trends & Generated Shorts Queue (Right - 4 cols on lg) -->
+        <section class="lg:col-span-4 flex flex-col gap-4">
+            
+            <!-- Live Platform Trend Insights Card -->
+            <div class="glass-panel rounded-2xl p-4 border-t-2 border-t-brandCyan">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+                        Live Trend Insights: <span id="trendPlatformTitle" class="text-brandCyan">YouTube Shorts</span>
+                    </h2>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">UPDATED LIVE</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <div class="bg-slateDark/90 p-2.5 rounded-xl border border-panelBorder">
+                        <p class="text-[10px] text-slate-400 uppercase">Optimal Pacing</p>
+                        <p id="trendPacingText" class="text-xs font-semibold text-white mt-0.5">Cut every 1.8s + Zoom</p>
+                    </div>
+                    <div class="bg-slateDark/90 p-2.5 rounded-xl border border-panelBorder">
+                        <p class="text-[10px] text-slate-400 uppercase">Top Caption Style</p>
+                        <p id="trendCaptionText" class="text-xs font-semibold text-violet-300 mt-0.5">Hormozi Bold Pop</p>
+                    </div>
+                </div>
+
+                <div class="bg-slateDark/60 p-2.5 rounded-xl border border-panelBorder mb-2.5">
+                    <p class="text-[10px] text-slate-400 uppercase mb-1">Winning Hook Formula Right Now</p>
+                    <p id="trendHookFormula" class="text-xs text-slate-200 italic">"Stop doing [Common Mistake] if you want [Result]..."</p>
+                </div>
+
+                <div id="trendTagsContainer" class="flex flex-wrap gap-1.5">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Generated Shorts Queue Header -->
+            <div class="flex items-center justify-between px-1">
+                <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-brandViolet"></i>
+                    AI Generated Shorts (<span id="generatedCountBadge">4</span>)
+                </h2>
+                <span class="text-[11px] text-slate-400">Sorted by Viral Score</span>
+            </div>
+
+            <!-- Generated Shorts Cards List -->
+            <div id="generatedClipsContainer" class="space-y-3 overflow-y-auto max-h-[620px] pr-1">
+                <!-- Populated dynamically via JS -->
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Custom Toast / Notification Banner (Replaces alert()) -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="glass-panel border border-brandCyan/40 shadow-2xl rounded-2xl px-4 py-3 flex items-center gap-3 max-w-sm">
+            <div id="toastIconBox" class="w-8 h-8 rounded-xl bg-brandCyan/20 text-brandCyan flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+            <div>
+                <p id="toastTitle" class="text-xs font-bold text-white">Action Complete</p>
+                <p id="toastMessage" class="text-[11px] text-slate-300">Your short clip has been prepared.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulated Export Modal -->
+    <div id="exportModal" class="hidden fixed inset-0 z-50 bg-obsidian/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel border border-panelBorder rounded-2xl max-w-md w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-display font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4 text-brandCyan"></i>
+                    Rendering Viral Short
+                </h3>
+                <button onclick="closeExportModal()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p id="exportClipName" class="text-xs text-slate-300 mb-4 truncate">Clip #1 — Why 99% of AI Startups Fail</p>
+            
+            <div class="space-y-2 mb-4">
+                <div class="flex justify-between text-xs font-mono">
+                    <span id="exportStatusLabel" class="text-brandCyan">Encoding H.264 + Burned Captions...</span>
+                    <span id="exportPercentLabel" class="text-white">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slateDark rounded-full overflow-hidden">
+                    <div id="exportProgressBar" class="h-full bg-gradient-to-r from-brandViolet to-brandCyan w-0 transition-all duration-200"></div>
+                </div>
+            </div>
+
+            <div class="bg-slateDark/80 rounded-xl p-3 border border-panelBorder text-[11px] font-mono text-slate-400 space-y-1 mb-4">
+                <div class="flex justify-between"><span>Resolution:</span><span id="exportMetaRes" class="text-slate-200">1080x1920 (9:16)</span></div>
+                <div class="flex justify-between"><span>Duration:</span><span id="exportMetaDur" class="text-slate-200">30s</span></div>
+                <div class="flex justify-between"><span>Caption Preset:</span><span id="exportMetaCap" class="text-slate-200">Hormozi Bold Pop</span></div>
+            </div>
+
+            <div id="exportDoneActions" class="hidden flex gap-2">
+                <button onclick="triggerSimulatedFileDownload('mp4')" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-brandViolet to-brandCyan text-white text-xs font-bold shadow-lg">
+                    Save .MP4 File
+                </button>
+                <button onclick="triggerSimulatedFileDownload('srt')" class="px-4 py-2.5 rounded-xl bg-slateDark hover:bg-slate-800 border border-panelBorder text-slate-200 text-xs font-semibold">
+                    Save .SRT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & DATA CONFIGURATION
+        // ==========================================
+        const appState = {
+            selectedSampleIndex: 0,
+            uploadedVideoUrl: null,
+            uploadedVideoName: null,
+            duration: 30,
+            aspectRatio: '9:16',
+            faceTracking: true,
+            platform: 'youtube',
+            captionStyle: 'hormozi',
+            isPlaying: true,
+            activeClipIndex: 0,
+            playbackTick: 0
+        };
+
+        // Pre-loaded realistic sample videos with rich metadata & simulated visual themes
+        const sampleVideos = [
+            {
+                id: 0,
+                title: "Tech Founders Podcast Ep. 42",
+                subtitle: "AI Agents & Future of Work",
+                totalDuration: "48:20",
+                themeColors: ['#1e1b4b', '#4c1d95', '#0e7490'],
+                accent: '#a855f7',
+                subjectType: 'podcast',
+                clips: [
+                    {
+                        title: "Why 99% of AI Wrappers Will Die in 2026",
+                        score: 97,
+                        trendBadge: "Contrarian Tech Hook",
+                        startSec: 252,
+                        captions: ["STOP BUILDING", "THIN AI WRAPPERS", "OWN THE WORKFLOW", "OR GET REPLACED"]
+                    },
+                    {
+                        title: "The 3-Person Billion Dollar Company Blueprint",
+                        score: 94,
+                        trendBadge: "Founder Secret",
+                        startSec: 840,
+                        captions: ["THREE ENGINEERS", "ZERO MIDDLE MANAGERS", "100 MILLION ARR", "THIS IS THE NEW ERA"]
+                    },
+                    {
+                        title: "How Autonomous Agents Actually Make Money",
+                        score: 91,
+                        trendBadge: "High Retention",
+                        startSec: 1510,
+                        captions: ["DON'T SELL PROMPTS", "SELL OUTCOMES", "AGENTS WORK 24/7", "WHILE YOU SLEEP"]
+                    },
+                    {
+                        title: "What OpenAI & Anthropic Won't Tell You",
+                        score: 88,
+                        trendBadge: "Debate Trigger",
+                        startSec: 2190,
+                        captions: ["MODELS ARE COMMODITIES", "DATA IS THE MOAT", "WAKE UP NOW", "BEFORE IT'S TOO LATE"]
+                    }
+                ]
+            },
+            {
+                id: 1,
+                title: "4K Tokyo Street Food & Nightlife",
+                subtitle: "Shinjuku Neon Culinary Tour",
+                totalDuration: "24:15",
+                themeColors: ['#090d16', '#be185d', '#0284c7'],
+                accent: '#f43f5e',
+                subjectType: 'vlog',
+                clips: [
+                    {
+                        title: "$4 Michelin-Style Ramen Hidden in Shinjuku Alley",
+                        score: 96,
+                        trendBadge: "POV Food Reveal",
+                        startSec: 145,
+                        captions: ["HIDDEN TOKYO ALLEY", "ONLY SIX SEATS", "4 DOLLAR WAGYU RAMEN", "UNREAL FLAVOR"]
+                    },
+                    {
+                        title: "3AM Shibuya Neon Rain Aesthetic Walk",
+                        score: 93,
+                        trendBadge: "Cyberpunk Vibe",
+                        startSec: 520,
+                        captions: ["3 AM IN SHIBUYA", "RAIN ON NEON GLASS", "PURE BLADE RUNNER", "SAVE THIS SPOT"]
+                    },
+                    {
+                        title: "7-Eleven Japan Taste Test: Viral Egg Sando",
+                        score: 90,
+                        trendBadge: "ASMR Crunch",
+                        startSec: 910,
+                        captions: ["KONBINI TIER LIST", "FLUFFY MILK BREAD", "10 OUT OF 10", "MUST TRY IN JAPAN"]
+                    },
+                    {
+                        title: "How to Order at Izakayas Without Speaking Japanese",
+                        score: 87,
+                        trendBadge: "Travel Hack",
+                        startSec: 1210,
+                        captions: ["NEVER GET LOST", "POINT AT THIS MENU", "SECRET LOCAL ORDER", "THANK ME LATER"]
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "Full-Stack App in 30 Mins",
+                subtitle: "Next.js + AI SaaS Build",
+                totalDuration: "31:05",
+                themeColors: ['#022c22', '#065f46', '#0f766e'],
+                accent: '#10b981',
+                subjectType: 'coding',
+                clips: [
+                    {
+                        title: "Delete Your Backend: This 12-Line Trick Does It All",
+                        score: 95,
+                        trendBadge: "Dev Speedrun",
+                        startSec: 190,
+                        captions: ["DELETE YOUR BOILERPLATE", "TWELVE LINES OF CODE", "INSTANT EDGE STREAMING", "SHIP 10X FASTER"]
+                    },
+                    {
+                        title: "Why Senior Devs Stopped Using useEffect",
+                        score: 92,
+                        trendBadge: "Code Refactor",
+                        startSec: 640,
+                        captions: ["STOP WRITING USEEFFECT", "IT CAUSES WATERFALLS", "USE SERVER ACTIONS", "CLEANER ARCHITECTURE"]
+                    },
+                    {
+                        title: "Deploy a Paid SaaS With Stripe in 45 Seconds",
+                        score: 89,
+                        trendBadge: "Tutorial Hook",
+                        startSec: 1120,
+                        captions: ["WEBHOOKS MADE EASY", "COPY THIS CONFIG", "ACCEPT PAYMENTS LIVE", "LINK IN BIO"]
+                    },
+                    {
+                        title: "The CSS Grid One-Liner That Fixes Mobile Layouts",
+                        score: 86,
+                        trendBadge: "Quick Tip",
+                        startSec: 1580,
+                        captions: ["NO MEDIA QUERIES", "AUTO-FIT MINMAX", "RESPONSIVE IN 1 LINE", "BOOKMARK THIS"]
+                    }
+                ]
+            }
+        ];
+
+        // Platform Trend Engine Database
+        const platformTrends = {
+            youtube: {
+                name: "YouTube Shorts",
+                pacing: "Cut every 1.8s + Dynamic Zoom",
+                caption: "Hormozi Bold Pop",
+                recommendedStyle: "hormozi",
+                hook: "\"Stop doing [Common Mistake] if you want [Result] in 30 days...\"",
+                tags: ["#LoopEnding", "#VisualHook0to2s", "#NoDeadAir", "#HighContrastSubs", "#60FPS"]
+            },
+            tiktok: {
+                name: "TikTok",
+                pacing: "Fast Jump-Cuts + 1.15x Speed",
+                caption: "Kinetic Cyber Neon",
+                recommendedStyle: "neon",
+                hook: "\"Nobody is talking about this secret trick right now...\"",
+                tags: ["#StorytimeHook", "#GreenScreenReaction", "#TrendingSynth", "#Part1of3", "#FYP"]
+            },
+            instagram: {
+                name: "Instagram Reels",
+                pacing: "Smooth Beats + Aesthetic B-Roll",
+                caption: "Minimalist Clean",
+                recommendedStyle: "minimal",
+                hook: "\"Save this reel before you start your next project ✨\"",
+                tags: ["#SaveableValue", "#CleanTypography", "#4x5SafeZone", "#AestheticCut", "#Shareable"]
+            },
+            linkedin: {
+                name: "LinkedIn Video",
+                pacing: "Steady Authority + Clear Chapters",
+                caption: "Editorial Serif",
+                recommendedStyle: "cinema",
+                hook: "\"Here is the exact framework we used to scale from $0 to $1M:\"",
+                tags: ["#FounderLessons", "#1x1SquareFeed", "#ThoughtLeadership", "#DataBacked", "#B2B"]
+            },
+            twitter: {
+                name: "X / Twitter Video",
+                pacing: "Instant Punchline in First 1.5s",
+                caption: "Hormozi Bold Pop",
+                recommendedStyle: "hormozi",
+                hook: "\"Watch what happens in the next 15 seconds. Wild.\"",
+                tags: ["#16x9Native", "#HotTake", "#NoLinkInPost", "#AutoPlayMuteHook", "#ViralClip"]
+            }
+        };
+
+        // ==========================================
+        // 2. INITIALIZATION & CANVAS ANIMATION LOOP
+        // ==========================================
+        let canvas, ctx;
+        let animationFrameId;
+
+        window.onload = function () {
+            lucide.createIcons();
+            canvas = document.getElementById('studioCanvas');
+            ctx = canvas.getContext('2d');
+
+            buildWaveformBars();
+            updateTrendPanel();
+            renderGeneratedClips();
+            updateCropFrameUI();
+            resizeCanvas();
+
+            window.addEventListener('resize', resizeCanvas);
+            animateStudioCanvas();
+        };
+
+        function resizeCanvas() {
+            const container = document.getElementById('stageContainer');
+            if (!container || !canvas) return;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+
+        // Procedural HTML5 Canvas renderer simulating rich 4K video content + speaker movement
+        function animateStudioCanvas() {
+            if (appState.isPlaying) {
+                appState.playbackTick += 0.03;
+            }
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const sample = sampleVideos[appState.selectedSampleIndex];
+
+            // Clear background
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Dynamic Studio Gradient Backdrop
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, sample.themeColors[0]);
+            grad.addColorStop(0.5, sample.themeColors[1]);
+            grad.addColorStop(1, sample.themeColors[2]);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. Animated Ambient Bokeh / Grid Particles
+            const t = appState.playbackTick;
+            for (let i = 0; i < 14; i++) {
+                const px = ((Math.sin(t * 0.4 + i * 1.7) + 1) * 0.5) * w;
+                const py = ((Math.cos(t * 0.3 + i * 2.1) + 1) * 0.5) * h;
+                const radius = 25 + (i % 4) * 18;
+                ctx.beginPath();
+                ctx.arc(px, py, radius, 0, Math.PI * 2);
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(124, 58, 237, 0.14)' : 'rgba(6, 182, 212, 0.14)';
+                ctx.fill();
+            }
+
+            // 3. Simulated Subject / Speaker Silhouette & Audio Visualizer
+            const subjectOffsetX = Math.sin(t * 0.9) * (w * 0.08);
+            const centerX = w * 0.5 + subjectOffsetX;
+            const centerY = h * 0.52;
+
+            // Update AI Face Tracking Box position smoothly if enabled
+            const faceBox = document.getElementById('faceTrackingBox');
+            if (faceBox) {
+                if (appState.faceTracking) {
+                    faceBox.style.opacity = '1';
+                    faceBox.style.transform = `translateX(${subjectOffsetX * 0.45}px) translateY(${Math.cos(t * 1.5) * 4}px)`;
+                } else {
+                    faceBox.style.opacity = '0.15';
+                    faceBox.style.transform = 'translateX(0px)';
+                }
+            }
+
+            // Draw stylized studio subject silhouette
+            ctx.save();
+            // Glow aura behind subject
+            const aura = ctx.createRadialGradient(centerX, centerY - 20, 10, centerX, centerY - 20, 130);
+            aura.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+            aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY - 20, 130, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Shoulders
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY + 75, 78, 52, 0, Math.PI, 0);
+            ctx.fill();
+
+            // Head
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY - 12, 34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = sample.accent;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Studio Podcast Mic or Accent Graphic
+            if (sample.subjectType === 'podcast') {
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(centerX + 38, centerY + 15, 6, 45);
+                ctx.beginPath();
+                ctx.roundRect(centerX + 31, centerY - 2, 20, 26, 8);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fill();
+            } else if (sample.subjectType === 'coding') {
+                // Floating code lines in background
+                ctx.font = '11px "JetBrains Mono", monospace';
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.45)';
+                ctx.fillText('export async function generateViralClip() {', 24, 48);
+                ctx.fillText('  const peaks = await detectAudioHooks(stream);', 24, 66);
+                ctx.fillText('  return reframeToRatio(peaks, "' + appState.aspectRatio + '");', 24, 84);
+            }
+            ctx.restore();
+
+            // 4. Live Dynamic Caption Word Cycling
+            updateLiveCaptions(t);
+
+            // 5. Update Timeline Playhead
+            const playhead = document.getElementById('timelinePlayhead');
+            if (playhead && appState.isPlaying) {
+                const progressPct = 18 + ((t * 4) % 22);
+                playhead.style.left = `${progressPct}%`;
+            }
+
+            animationFrameId = requestAnimationFrame(animateStudioCanvas);
+        }
+
+        // Cycles through active clip's captions in sync with playback
+        let lastCaptionIdx = -1;
+        function updateLiveCaptions(tick) {
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const clip = sample.clips[appState.activeClipIndex] || sample.clips[0];
+            const words = clip.captions;
+            const idx = Math.floor(tick * 1.4) % words.length;
+
+            if (idx !== lastCaptionIdx) {
+                lastCaptionIdx = idx;
+                const container = document.getElementById('liveCaptionContainer');
+                if (!container) return;
+
+                const phrase = words[idx];
+                const splitWords = phrase.split(' ');
+                const lastWord = splitWords.pop();
+                const firstPart = splitWords.join(' ');
+
+                // Apply selected Caption Aesthetic
+                container.className = "inline-block px-3 py-1.5 rounded-lg transition-all caption-pop ";
+                if (appState.captionStyle === 'hormozi') {
+                    container.className += "font-display font-extrabold text-base sm:text-lg uppercase tracking-tight";
+                    container.innerHTML = `<span class="text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">${firstPart} </span><span class="text-yellow-300 bg-brandViolet px-1.5 py-0.5 rounded shadow-md">${lastWord}</span>`;
+                } else if (appState.captionStyle === 'neon') {
+                    container.className += "font-mono font-bold text-sm sm:text-base uppercase tracking-wider bg-black/75 border border-brandCyan/60 shadow-[0_0_15px_rgba(6,182,212,0.5)]";
+                    container.innerHTML = `<span class="text-cyan-300">${firstPart} </span><span class="text-fuchsia-400 underline decoration-2">${lastWord}</span>`;
+                } else if (appState.captionStyle === 'minimal') {
+                    container.className += "font-sans font-semibold text-xs sm:text-sm tracking-normal bg-black/65 backdrop-blur-sm text-white rounded-full px-4 py-1";
+                    container.innerHTML = `<span>${phrase.toLowerCase()}</span>`;
+                } else {
+                    container.className += "font-serif italic font-bold text-base sm:text-lg text-amber-100 bg-slate-900/80 border-l-4 border-amber-400 px-3 py-1";
+                    container.innerHTML = `<span>"${phrase}"</span>`;
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. INTERACTIVE CONTROLS & HANDLERS
+        // ==========================================
+        function selectSample(index) {
+            appState.selectedSampleIndex = index;
+            appState.uploadedVideoUrl = null;
+            appState.activeClipIndex = 0;
+
+            // Toggle visibility between canvas and uploaded video
+            document.getElementById('uploadedVideoEl').classList.add('hidden');
+            document.getElementById('studioCanvas').classList.remove('hidden');
+
+            // Update Sample Buttons styling
+            document.querySelectorAll('.sample-btn').forEach((btn, idx) => {
+                if (idx === index) {
+                    btn.className = "sample-btn w-full text-left p-2.5 rounded-xl border border-brandViolet bg-brandViolet/15 transition flex items-center gap-2.5";
+                } else {
+                    btn.className = "sample-btn w-full text-left p-2.5 rounded-xl border border-panelBorder bg-slateDark/70 hover:bg-slate-800/80 transition flex items-center gap-2.5";
+                }
+            });
+
+            const sample = sampleVideos[index];
+            document.getElementById('sourceDurationLabel').textContent = sample.totalDuration;
+            document.getElementById('activeClipTitleDisplay').textContent = sample.title;
+            lastCaptionIdx = -1;
+            renderGeneratedClips();
+            openToast(`Loaded "${sample.title}" into studio.`, 'info');
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const url = URL.createObjectURL(file);
+            appState.uploadedVideoUrl = url;
+            appState.uploadedVideoName = file.name;
+
+            const videoEl = document.getElementById('uploadedVideoEl');
+            videoEl.src = url;
+            videoEl.classList.remove('hidden');
+            videoEl.play();
+
+            document.getElementById('studioCanvas').classList.add('hidden');
+            document.getElementById('activeClipTitleDisplay').textContent = file.name;
+            document.getElementById('sourceDurationLabel').textContent = "LOCAL FILE";
+
+            openToast(`Imported "${file.name}". Ready to extract shorts!`, 'success');
+        }
+
+        function setDuration(seconds) {
+            appState.duration = seconds;
+            document.getElementById('customDurationSlider').value = seconds;
+
+            let labelTag = "Custom";
+            if (seconds <= 15) labelTag = "Hook/Teaser";
+            else if (seconds <= 30) labelTag = "Fast-Paced";
+            else if (seconds <= 60) labelTag = "Standard Short";
+            else labelTag = "Deep Dive";
+
+            document.getElementById('durationBadge').textContent = `${seconds}s (${labelTag})`;
+            document.getElementById('ctaDurationLabel').textContent = `${seconds}s`;
+
+            // Highlight preset buttons
+            [15, 30, 60, 90].forEach(preset => {
+                const btn = document.getElementById(`dur-${preset}`);
+                if (btn) {
+                    if (preset === seconds) {
+                        btn.className = "dur-btn py-1.5 rounded-lg text-xs font-semibold border border-brandCyan bg-brandCyan/20 text-white transition";
+                    } else {
+                        btn.className = "dur-btn py-1.5 rounded-lg text-xs font-semibold border border-panelBorder bg-slateDark text-slate-300 hover:border-slate-500 transition";
+                    }
+                }
+            });
+
+            renderGeneratedClips();
+        }
+
+        function setAspectRatio(ratio) {
+            appState.aspectRatio = ratio;
+            document.getElementById('hudRatioText').textContent = `FRAME: ${ratio}`;
+            document.getElementById('ctaRatioLabel').textContent = ratio;
+
+            // Highlight ratio cards
+            ['9:16', '1:1', '4:5', '16:9'].forEach(r => {
+                const btn = document.getElementById(`ratio-${r}`);
+                if (btn) {
+                    if (r === ratio) {
+                        btn.className = "ratio-btn p-2 rounded-xl border border-brandViolet bg-brandViolet/20 text-left flex items-center gap-2.5 transition";
+                    } else {
+                        btn.className = "ratio-btn p-2 rounded-xl border border-panelBorder bg-slateDark hover:border-slate-600 text-left flex items-center gap-2.5 transition";
+                    }
+                }
+            });
+
+            updateCropFrameUI();
+        }
+
+        function updateCropFrameUI() {
+            const box = document.getElementById('activeCropBox');
+            const badge = document.getElementById('cropBadgeLabel');
+            const resLabel = document.getElementById('cropResolutionLabel');
+            const r = appState.aspectRatio;
+
+            badge.textContent = `${r} SAFE ZONE`;
+
+            if (r === '9:16') {
+                box.style.aspectRatio = '9 / 16';
+                box.style.height = '92%';
+                box.style.width = 'auto';
+                resLabel.textContent = '1080 × 1920';
+            } else if (r === '1:1') {
+                box.style.aspectRatio = '1 / 1';
+                box.style.height = '82%';
+                box.style.width = 'auto';
+                resLabel.textContent = '1080 × 1080';
+            } else if (r === '4:5') {
+                box.style.aspectRatio = '4 / 5';
+                box.style.height = '88%';
+                box.style.width = 'auto';
+                resLabel.textContent = '1080 × 1350';
+            } else {
+                box.style.aspectRatio = '16 / 9';
+                box.style.width = '92%';
+                box.style.height = 'auto';
+                resLabel.textContent = '1920 × 1080';
+            }
+        }
+
+        function toggleFaceTracking() {
+            appState.faceTracking = !appState.faceTracking;
+            const toggle = document.getElementById('faceTrackToggle');
+            const knob = document.getElementById('faceTrackKnob');
+            const hud = document.getElementById('hudTrackingText');
+
+            if (appState.faceTracking) {
+                toggle.classList.replace('bg-slate-700', 'bg-brandCyan');
+                knob.classList.add('translate-x-5');
+                hud.textContent = 'AI FACE-LOCK: ON';
+                hud.className = 'text-brandCyan';
+            } else {
+                toggle.classList.replace('bg-brandCyan', 'bg-slate-700');
+                knob.classList.remove('translate-x-5');
+                hud.textContent = 'AI FACE-LOCK: OFF (CENTER CROP)';
+                hud.className = 'text-slate-500';
+            }
+        }
+
+        function setPlatform(platKey) {
+            appState.platform = platKey;
+            const trend = platformTrends[platKey];
+
+            // Update Platform buttons
+            Object.keys(platformTrends).forEach(k => {
+                const btn = document.getElementById(`plat-${k}`);
+                if (!btn) return;
+                const isTwitter = k === 'twitter' ? ' col-span-2' : '';
+                if (k === platKey) {
+                    btn.className = `plat-btn py-2 px-2 rounded-xl border border-brandCyan bg-brandCyan/15 text-xs font-semibold text-white flex flex-col items-center gap-1 transition${isTwitter}`;
+                } else {
+                    btn.className = `plat-btn py-2 px-2 rounded-xl border border-panelBorder bg-slateDark text-xs font-semibold text-slate-300 hover:border-slate-600 flex flex-col items-center gap-1 transition${isTwitter}`;
+                }
+            });
+
+            // Auto-sync recommended caption aesthetic
+            setCaptionStyle(trend.recommendedStyle);
+            document.getElementById('captionStyleSelect').value = trend.recommendedStyle;
+
+            updateTrendPanel();
+            renderGeneratedClips();
+        }
+
+        function updateTrendPanel() {
+            const trend = platformTrends[appState.platform];
+            document.getElementById('headerTrendBadge').textContent = `${trend.name} (Live)`;
+            document.getElementById('trendPlatformTitle').textContent = trend.name;
+            document.getElementById('ctaPlatformName').textContent = trend.name;
+            document.getElementById('trendPacingText').textContent = trend.pacing;
+            document.getElementById('trendCaptionText').textContent = trend.caption;
+            document.getElementById('trendHookFormula').textContent = trend.hook;
+
+            const tagsEl = document.getElementById('trendTagsContainer');
+            tagsEl.innerHTML = trend.tags.map(tag => `
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slateDark border border-panelBorder text-cyan-300">${tag}</span>
+            `).join('');
+        }
+
+        function setCaptionStyle(styleKey) {
+            appState.captionStyle = styleKey;
+            lastCaptionIdx = -1; // Force immediate caption re-render
+        }
+
+        function togglePlayback() {
+            appState.isPlaying = !appState.isPlaying;
+            const icon = document.getElementById('playPauseIcon');
+            const videoEl = document.getElementById('uploadedVideoEl');
+
+            if (appState.isPlaying) {
+                icon.setAttribute('data-lucide', 'pause');
+                if (!videoEl.classList.contains('hidden')) videoEl.play();
+            } else {
+                icon.setAttribute('data-lucide', 'play');
+                if (!videoEl.classList.contains('hidden')) videoEl.pause();
+            }
+            lucide.createIcons();
+        }
+
+        function buildWaveformBars() {
+            const container = document.getElementById('waveformBars');
+            let html = '';
+            for (let i = 0; i < 65; i++) {
+                const height = 20 + Math.floor(Math.abs(Math.sin(i * 0.45)) * 75);
+                html += `<div class="flex-1 bg-brandCyan rounded-full" style="height: ${height}%"></div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function scrubTimeline(event) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const clickX = event.clientX - rect.left;
+            const pct = Math.max(0, Math.min(100, (clickX / rect.width) * 100));
+            document.getElementById('timelinePlayhead').style.left = `${pct}%`;
+            appState.playbackTick += 1.5;
+        }
+
+        // ==========================================
+        // 4. AI GENERATION PIPELINE & CLIPS QUEUE
+        // ==========================================
+        function startAIGeneration() {
+            const overlay = document.getElementById('aiPipelineOverlay');
+            const bar = document.getElementById('pipelineProgressBar');
+            const stepText = document.getElementById('pipelineStepText');
+
+            overlay.classList.remove('hidden');
+            bar.style.width = '5%';
+
+            const stages = [
+                { pct: 28, text: "Transcribing speech & detecting emotional peaks...", stepId: "step-1" },
+                { pct: 56, text: `Matching ${platformTrends[appState.platform].name} retention hooks...`, stepId: "step-2" },
+                { pct: 82, text: `Auto-reframing speakers to ${appState.aspectRatio} (${appState.duration}s)...`, stepId: "step-3" },
+                { pct: 100, text: "Finalizing kinetic captions & viral scores...", stepId: "step-4" }
+            ];
+
+            // Reset checklist icons
+            ['step-1', 'step-2', 'step-3', 'step-4'].forEach(id => {
+                const el = document.getElementById(id);
+                el.className = "flex items-center gap-2 text-slate-500";
+            });
+
+            let currentStage = 0;
+            const interval = setInterval(() => {
+                if (currentStage < stages.length) {
+                    const st = stages[currentStage];
+                    bar.style.width = `${st.pct}%`;
+                    stepText.textContent = st.text;
+
+                    const el = document.getElementById(st.stepId);
+                    el.className = "flex items-center gap-2 text-emerald-400 font-semibold";
+                    currentStage++;
+                } else {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        overlay.classList.add('hidden');
+                        renderGeneratedClips(true);
+                        openToast(`Generated 4 viral ${appState.aspectRatio} clips (${appState.duration}s) for ${platformTrends[appState.platform].name}!`, 'success');
+                    }, 350);
+                }
+            }, 480);
+        }
+
+        function formatSeconds(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function renderGeneratedClips(boostScores = false) {
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const container = document.getElementById('generatedClipsContainer');
+            const trendName = platformTrends[appState.platform].name;
+
+            container.innerHTML = sample.clips.map((clip, idx) => {
+                const isSelected = idx === appState.activeClipIndex;
+                const displayScore = boostScores ? Math.min(99, clip.score + 1) : clip.score;
+                const startStr = formatSeconds(clip.startSec);
+                const endStr = formatSeconds(clip.startSec + appState.duration);
+
+                return `
+                <div onclick="previewClip(${idx})" class="glass-panel rounded-2xl p-3.5 cursor-pointer transition border ${isSelected ? 'border-brandCyan bg-slateDark shadow-lg shadow-brandCyan/10' : 'border-panelBorder hover:border-slate-600'}">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono font-bold text-xs">
+                                ${displayScore}/100 Viral
+                            </span>
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-brandViolet/20 text-violet-300">
+                                ${clip.trendBadge}
+                            </span>
+                        </div>
+                        <span class="text-[11px] font-mono text-slate-400">${startStr} - ${endStr}</span>
+                    </div>
+
+                    <!-- Editable Hook Title -->
+                    <input type="text" value="${clip.title}" onclick="event.stopPropagation()" onchange="updateClipTitle(${idx}, this.value)"
+                        class="w-full bg-transparent hover:bg-slate-800/60 focus:bg-slate-800 text-xs sm:text-sm font-display font-bold text-white rounded-lg px-1.5 py-1 mb-2 border border-transparent focus:border-brandCyan focus:outline-none transition" />
+
+                    <div class="flex items-center justify-between pt-2 border-t border-panelBorder/80">
+                        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                            <span class="font-mono text-cyan-400">${appState.aspectRatio}</span>
+                            <span>•</span>
+                            <span>${appState.duration}s</span>
+                            <span>•</span>
+                            <span class="truncate max-w-[90px]">${trendName}</span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                            <button onclick="previewClip(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">
+                                Preview
+                            </button>
+                            <button onclick="openExportModal(${idx})" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-brandViolet to-brandCyan text-[11px] font-bold text-white shadow transition">
+                                Export MP4
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function previewClip(idx) {
+            appState.activeClipIndex = idx;
+            lastCaptionIdx = -1;
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const clip = sample.clips[idx];
+
+            const startStr = formatSeconds(clip.startSec);
+            const endStr = formatSeconds(clip.startSec + appState.duration);
+            document.getElementById('timecodeDisplay').textContent = `${startStr} / ${endStr}`;
+            document.getElementById('activeClipTitleDisplay').textContent = clip.title;
+
+            // Shift timeline highlight region visually
+            const leftPos = 10 + (idx * 18);
+            document.getElementById('timelineHighlightRegion').style.left = `${leftPos}%`;
+
+            renderGeneratedClips();
+        }
+
+        function updateClipTitle(idx, newTitle) {
+            sampleVideos[appState.selectedSampleIndex].clips[idx].title = newTitle;
+            if (idx === appState.activeClipIndex) {
+                document.getElementById('activeClipTitleDisplay').textContent = newTitle;
+            }
+            openToast('Hook headline updated.', 'info');
+        }
+
+        // ==========================================
+        // 5. EXPORT MODAL & TOAST NOTIFICATIONS
+        // ==========================================
+        let exportTimer = null;
+        let currentExportClip = null;
+
+        function openExportModal(idx) {
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const clip = sample.clips[idx];
+            currentExportClip = clip;
+
+            document.getElementById('exportClipName').textContent = `Clip #${idx + 1} — ${clip.title}`;
+            document.getElementById('exportMetaRes').textContent = document.getElementById('cropResolutionLabel').textContent + ` (${appState.aspectRatio})`;
+            document.getElementById('exportMetaDur').textContent = `${appState.duration}s`;
+            document.getElementById('exportMetaCap').textContent = document.getElementById('captionStyleSelect').selectedOptions[0].text;
+
+            const modal = document.getElementById('exportModal');
+            const bar = document.getElementById('exportProgressBar');
+            const pctLabel = document.getElementById('exportPercentLabel');
+            const statusLabel = document.getElementById('exportStatusLabel');
+            const doneActions = document.getElementById('exportDoneActions');
+
+            doneActions.classList.add('hidden');
+            bar.style.width = '0%';
+            pctLabel.textContent = '0%';
+            statusLabel.textContent = 'Encoding H.264 + Burned Captions...';
+            modal.classList.remove('hidden');
+
+            let progress = 0;
+            clearInterval(exportTimer);
+            exportTimer = setInterval(() => {
+                progress += 14;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(exportTimer);
+                    statusLabel.textContent = 'Render Complete! Ready to Save.';
+                    doneActions.classList.remove('hidden');
+                }
+                bar.style.width = `${progress}%`;
+                pctLabel.textContent = `${progress}%`;
+            }, 180);
+        }
+
+        function closeExportModal() {
+            clearInterval(exportTimer);
+            document.getElementById('exportModal').classList.add('hidden');
+        }
+
+        function triggerSimulatedFileDownload(ext) {
+            const titleSlug = (currentExportClip ? currentExportClip.title : 'viral-short')
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            const content = ext === 'srt'
+                ? `1\n00:00:00,000 --> 00:00:03,500\n${currentExportClip.captions.join('\n')}\n`
+                : `ClipPulse AI Rendered Metadata for ${currentExportClip.title} (${appState.aspectRatio}, ${appState.duration}s)`;
+
+            const blob = new Blob([content], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${titleSlug}-${appState.aspectRatio.replace(':', 'x')}.${ext === 'srt' ? 'srt' : 'txt'}`;
+            a.click();
+
+            closeExportModal();
+            openToast(`Downloaded ${titleSlug}.${ext.toUpperCase()}!`, 'success');
+        }
+
+        let toastTimeout;
+        function openToast(message, type = 'info') {
+            const toast = document.getElementById('toastNotification');
+            const titleEl = document.getElementById('toastTitle');
+            const msgEl = document.getElementById('toastMessage');
+
+            titleEl.textContent = type === 'success' ? 'Studio Ready' : 'ClipPulse AI';
+            msgEl.textContent = message;
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
