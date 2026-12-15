@@ -2,10 +2,10 @@
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-    <title>CutFrame Studio — Precision Video, SRT & Tap-Sync NLE</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CutFrame Mobile NLE — AI Transcribe & HD MP4 Clipper</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
     <script>
@@ -19,1412 +19,919 @@
                         mono: ['JetBrains Mono', 'monospace'],
                     },
                     colors: {
-                        nleBg: '#0C0D10',
-                        nlePanel: '#13151A',
-                        nleHeader: '#181B22',
-                        nleBorder: '#252932',
-                        nleAccent: '#3B82F6',
-                        nleAccentHover: '#2563EB',
+                        bgMain: '#09090B',
+                        bgCard: '#121215',
+                        bgElevated: '#1A1A1F',
+                        borderCol: '#27272A',
+                        primary: '#3B82F6',
+                        primaryDark: '#2563EB',
                     }
                 }
             }
         }
     </script>
     <style>
-        body {
-            background-color: #0C0D10;
-            color: #E5E7EB;
-            font-family: 'Inter', sans-serif;
-            -webkit-font-smoothing: antialiased;
+        * { -webkit-tap-highlight-color: transparent; }
+        body { background-color: #09090B; color: #F4F4F5; font-family: 'Inter', sans-serif; overscroll-behavior-y: none; }
+        
+        /* Custom Dual-Handle / Precision Range Slider */
+        input[type="range"] { -webkit-appearance: none; background: transparent; }
+        input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: #27272A; border-radius: 999px; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%;
+            background: #3B82F6; border: 3px solid #FFFFFF; margin-top: -7px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.6); cursor: pointer;
         }
-        .nle-panel {
-            background-color: #13151A;
-            border: 1px solid #252932;
-        }
-        .nle-subpanel {
-            background-color: #0E1014;
-            border: 1px solid #252932;
-        }
-        input[type="range"] {
-            accent-color: #3B82F6;
-        }
-        ::-webkit-scrollbar { width: 5px; height: 5px; }
-        ::-webkit-scrollbar-track { background: #0C0D10; }
-        ::-webkit-scrollbar-thumb { background: #2A2F3A; border-radius: 4px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-nleAccent selection:text-white">
+<body class="h-[100dvh] flex flex-col overflow-hidden select-none">
 
-    <!-- Hidden Video Element for Local Media Decoding -->
-    <video id="sourceVideoEl" class="hidden" playsinline crossorigin="anonymous"></video>
+    <video id="srcVideo" class="hidden" playsinline crossorigin="anonymous"></video>
 
-    <!-- Non-Intrusive Toast Notification -->
-    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
-        <div class="bg-[#181B22] border border-[#2F3542] px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full bg-nleAccent"></span>
-            <div>
-                <p id="toastTitle" class="text-xs font-semibold text-white"></p>
-                <p id="toastMessage" class="text-[11px] font-mono text-gray-400"></p>
-            </div>
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 transform -translate-y-24 opacity-0 transition-all duration-200 pointer-events-none w-[90%] max-w-sm">
+        <div class="bg-bgElevated border border-zinc-700 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5">
+            <span id="toastDot" class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+            <p id="toastText" class="text-xs font-medium text-white truncate"></p>
         </div>
     </div>
 
-    <!-- Render & Export Dialog -->
-    <div id="renderModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs hidden items-center justify-center p-4">
-        <div class="nle-panel max-w-md w-full rounded-xl p-5 flex flex-col gap-4 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-nleBorder pb-3">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-md bg-blue-500/15 text-nleAccent flex items-center justify-center">
-                        <i data-lucide="clapperboard" class="w-4 h-4 animate-pulse"></i>
+    <!-- Export Progress Overlay -->
+    <div id="exportModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex-col items-center justify-center p-5">
+        <div class="bg-bgCard border border-borderCol w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
+                        <i data-lucide="cpu" class="w-5 h-5 animate-spin"></i>
                     </div>
                     <div>
-                        <h3 class="text-sm font-semibold text-white">Master Export — H.264 / AAC</h3>
-                        <p id="renderSpecsLabel" class="text-[11px] font-mono text-gray-400">1080×1920 • 30fps • 8.0 Mbps</p>
+                        <h3 class="text-sm font-bold text-white">Encoding HD MP4</h3>
+                        <p id="exportSub" class="text-[11px] font-mono text-zinc-400">H.264 Video + AAC Audio</p>
                     </div>
                 </div>
-                <span id="renderPctLabel" class="font-mono text-sm font-bold text-nleAccent">0%</span>
+                <span id="exportPct" class="font-mono text-base font-bold text-primary">0%</span>
             </div>
 
-            <div class="w-full bg-[#0C0D10] h-2 rounded-full overflow-hidden border border-nleBorder">
-                <div id="renderBar" class="bg-nleAccent h-full w-0 transition-all duration-100"></div>
+            <div class="w-full bg-zinc-900 h-2.5 rounded-full overflow-hidden">
+                <div id="exportBar" class="bg-primary h-full w-0 transition-all duration-100"></div>
             </div>
 
-            <div class="flex justify-between text-[11px] font-mono text-gray-400">
-                <span id="renderRangeLabel">Range: 00:00 → 00:30</span>
-                <span id="renderTimeLabel">00:00 / 00:30</span>
+            <div class="flex justify-between text-[11px] font-mono text-zinc-400">
+                <span id="exportFrames">Frame 0 / 0</span>
+                <span id="exportTime">00:00 / 00:00</span>
             </div>
 
-            <p class="text-[11px] text-gray-400 bg-[#0E1014] p-2.5 rounded-md border border-nleBorder">
-                Keep this window active while frames and AAC audio encode into MP4.
-            </p>
-
-            <button onclick="cancelExport()" class="w-full py-2 rounded-md bg-[#181B22] hover:bg-red-500/15 text-gray-300 hover:text-red-400 border border-nleBorder text-xs font-medium transition">
-                Abort Render
+            <button onclick="abortExport()" class="mt-1 w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-red-500/20 text-zinc-300 hover:text-red-400 border border-zinc-800 text-xs font-semibold transition">
+                Cancel Export
             </button>
         </div>
     </div>
 
-    <!-- Top NLE Application Menu Bar -->
-    <header class="bg-nleHeader border-b border-nleBorder h-12 px-3 sm:px-5 flex items-center justify-between sticky top-0 z-40">
-        <div class="flex items-center gap-3">
-            <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded bg-nleAccent flex items-center justify-center text-white font-mono font-bold text-xs">
-                    CF
-                </div>
-                <span class="font-semibold text-sm tracking-tight text-white">CutFrame <span class="text-gray-400 font-normal">Studio</span></span>
-            </div>
-            <span class="hidden md:inline-block h-4 w-px bg-nleBorder"></span>
-            <span id="projectFileLabel" class="hidden md:inline-block text-xs font-mono text-gray-400 truncate max-w-[220px]">Untitled_Sequence.mp4</span>
+    <!-- Top App Header -->
+    <header class="h-12 px-4 bg-bgCard border-b border-borderCol flex items-center justify-between shrink-0 z-30">
+        <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center font-display font-extrabold text-xs text-white">CF</div>
+            <span class="font-display font-bold text-sm tracking-tight text-white">CutFrame</span>
+            <span id="resTag" class="text-[10px] font-mono bg-zinc-900 text-zinc-400 border border-zinc-800 px-1.5 py-0.5 rounded">9:16 HD</span>
         </div>
 
         <div class="flex items-center gap-2">
-            <label class="cursor-pointer bg-[#222630] hover:bg-[#2B303C] text-gray-200 border border-nleBorder text-xs font-medium px-3 py-1.5 rounded-md transition flex items-center gap-1.5">
-                <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-nleAccent"></i>
-                <span>Import Media</span>
-                <input type="file" id="mediaFileInput" accept="video/*" class="hidden" onchange="handleMediaImport(event)">
+            <label class="cursor-pointer bg-bgElevated hover:bg-zinc-800 text-white border border-borderCol text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                <i data-lucide="folder-open" class="w-3.5 h-3.5 text-primary"></i>
+                <span>Open Video</span>
+                <input type="file" id="fileInput" accept="video/*" class="hidden" onchange="loadVideoFile(event)">
             </label>
-
-            <button onclick="startMasterExport()" class="bg-nleAccent hover:bg-nleAccentHover text-white text-xs font-semibold px-3.5 py-1.5 rounded-md transition flex items-center gap-1.5 shadow-sm cursor-pointer">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>Export MP4</span>
-            </button>
         </div>
     </header>
 
-    <!-- Main NLE Multi-Pane Workspace -->
-    <main class="flex-1 max-w-[1600px] w-full mx-auto p-2.5 sm:p-3.5 flex flex-col gap-3">
+    <!-- MAIN RESPONSIVE WORKSPACE (Split into Top Monitor + Bottom Dock on Mobile, Side-by-Side on Desktop) -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
 
-        <!-- TOP WORKSPACE ROW -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- TOP / LEFT: VIDEO MONITOR & TIMELINE -->
+        <div class="flex flex-col lg:w-7/12 bg-black border-b lg:border-b-0 lg:border-r border-borderCol shrink-0">
+            
+            <!-- Canvas Stage -->
+            <div class="relative w-full h-[36vh] sm:h-[44vh] lg:flex-1 flex items-center justify-center bg-[#050507] overflow-hidden p-2">
+                <canvas id="previewCanvas" class="max-h-full max-w-full object-contain rounded shadow-2xl"></canvas>
 
-            <!-- LEFT PANE (4 cols): Script, .SRT Import & Tap-to-Sync Engine -->
-            <section class="lg:col-span-4 nle-panel rounded-lg flex flex-col overflow-hidden">
-                <div class="bg-nleHeader px-3 py-2 border-b border-nleBorder flex items-center justify-between">
-                    <div class="flex items-center gap-1.5">
-                        <i data-lucide="captions" class="w-3.5 h-3.5 text-amber-400"></i>
-                        <span class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Script & .SRT Sync</span>
+                <!-- Empty State -->
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center bg-bgMain/95 p-6 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-bgElevated border border-borderCol flex items-center justify-center text-primary mb-3">
+                        <i data-lucide="video" class="w-6 h-6"></i>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <label class="cursor-pointer text-[11px] font-mono bg-[#222630] hover:bg-[#2C313D] text-amber-300 border border-nleBorder px-2 py-0.5 rounded flex items-center gap-1 transition">
-                            <i data-lucide="file-up" class="w-3 h-3"></i>
-                            <span>Import .SRT</span>
-                            <input type="file" id="srtFileInput" accept=".srt,.vtt,.txt" class="hidden" onchange="handleSrtFileUpload(event)">
-                        </label>
-                        <span id="cueCounterBadge" class="text-[11px] font-mono text-gray-400">0 cues</span>
-                    </div>
+                    <h2 class="text-sm font-bold text-white mb-1">Import a Video to Start</h2>
+                    <p class="text-xs text-zinc-400 max-w-xs mb-4">Trim clips, auto-transcribe speech with AI, reframe aspect ratios, and export 1080p MP4s.</p>
+                    <label class="cursor-pointer bg-primary hover:bg-primaryDark text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 transition">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>Choose Video from Device</span>
+                        <input type="file" accept="video/*" class="hidden" onchange="loadVideoFile(event)">
+                    </label>
                 </div>
+            </div>
 
-                <!-- Script Input & Timing Controls -->
-                <div class="p-3 flex flex-col gap-2.5 border-b border-nleBorder">
-                    <div class="flex items-center justify-between gap-1.5">
-                        <span class="text-[11px] text-gray-400">Paste script or .SRT timestamps:</span>
-                        <button onclick="exportSrtFile()" title="Download .SRT file" class="text-[11px] font-mono text-gray-300 hover:text-white underline">
-                            Save .SRT
-                        </button>
-                    </div>
+            <!-- Interactive Scrubber & Trim Bar -->
+            <div class="bg-bgCard px-4 py-2.5 border-t border-borderCol flex flex-col gap-2">
+                <div class="flex items-center gap-3">
+                    <button onclick="togglePlay()" id="playPauseBtn" class="w-9 h-9 rounded-xl bg-primary hover:bg-primaryDark text-white flex items-center justify-center shrink-0 transition">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                    </button>
 
-                    <textarea id="rawScriptBox" rows="3" placeholder="Paste plain script lines OR raw .SRT blocks (00:00:01,000 --> 00:00:03,500)..." class="w-full nle-subpanel rounded-md p-2.5 text-xs font-mono text-gray-200 placeholder-gray-600 outline-none focus:border-nleAccent resize-none leading-relaxed"></textarea>
-
-                    <!-- Auto-Split vs Tap-to-Sync Action Row -->
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-[10px] font-mono text-gray-400 mb-1">SPLIT MODE</label>
-                            <select id="wordsPerCueSelect" onchange="processScriptInput()" class="w-full nle-subpanel rounded px-2 py-1.5 text-xs font-mono text-gray-200 outline-none focus:border-nleAccent">
-                                <option value="auto">Auto-Detect (.SRT / Lines)</option>
-                                <option value="3">3 words per cue</option>
-                                <option value="5">5 words per cue</option>
-                                <option value="8">8 words per cue</option>
-                                <option value="line">By Line Break</option>
-                            </select>
-                        </div>
-                        <div class="flex items-end">
-                            <button onclick="processScriptInput()" class="w-full py-1.5 px-3 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-gray-200 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                <i data-lucide="list-plus" class="w-3.5 h-3.5 text-amber-400"></i>
-                                <span>Load Cues</span>
-                            </button>
+                    <div class="flex-1 flex flex-col gap-1">
+                        <input type="range" id="scrubber" min="0" max="1000" value="0" oninput="seekScrubber(this.value)" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-zinc-400">
+                            <span id="curTimeLabel" class="text-white font-semibold">00:00.0</span>
+                            <span id="trimSpanLabel" class="text-primary">Clip: 00:00 → 00:00 (0.0s)</span>
+                            <span id="totTimeLabel">00:00.0</span>
                         </div>
                     </div>
 
-                    <!-- Interactive Tap-to-Sync Bar -->
-                    <div class="pt-2 border-t border-nleBorder flex flex-col gap-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-mono uppercase text-emerald-400 font-semibold">Tap-to-Sync Live Timing</span>
-                            <span id="tapSyncStatusText" class="text-[10px] font-mono text-gray-400">Idle</span>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="toggleTapSyncSession()" id="tapSyncToggleBtn" class="py-1.5 px-2.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                <i data-lucide="timer" class="w-3.5 h-3.5"></i>
-                                <span>Start Tap-Sync</span>
-                            </button>
-
-                            <button onclick="stampNextTapCue()" id="stampCueBtn" disabled class="py-1.5 px-2.5 rounded bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                <i data-lucide="hand" class="w-3.5 h-3.5"></i>
-                                <span>Stamp Next Line</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Timestamped Cue List (Editable Start/End & Text) -->
-                <div class="flex-1 p-2.5 overflow-y-auto max-h-[240px] flex flex-col gap-1.5" id="cueListContainer">
-                    <div class="text-center py-8 text-xs text-gray-500 font-mono">
-                        Import an .SRT file or paste script lines above to build timed cues.
-                    </div>
-                </div>
-            </section>
-
-            <!-- CENTER PANE (5 cols): Program Monitor & Transport Controls -->
-            <section class="lg:col-span-5 nle-panel rounded-lg flex flex-col overflow-hidden">
-                <div class="bg-nleHeader px-3 py-2 border-b border-nleBorder flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Program Monitor</span>
-                        <span id="monitorResBadge" class="text-[11px] font-mono text-nleAccent bg-blue-500/10 px-1.5 py-0.5 rounded">1080×1920</span>
-                    </div>
-                    <span id="monitorTimecode" class="text-xs font-mono font-semibold text-emerald-400">00:00.00</span>
-                </div>
-
-                <!-- Video Canvas Viewport -->
-                <div class="relative flex-1 bg-[#08090B] flex items-center justify-center p-2.5" style="min-height: 360px;">
-                    <canvas id="programCanvas" class="max-h-[380px] w-auto object-contain border border-[#1E222B] shadow-2xl"></canvas>
-
-                    <!-- Empty State Overlay -->
-                    <div id="emptyMonitorOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0B0E]/90 p-6 text-center">
-                        <div class="w-12 h-12 rounded-xl bg-[#181B22] border border-nleBorder flex items-center justify-center text-nleAccent mb-3">
-                            <i data-lucide="film" class="w-6 h-6"></i>
-                        </div>
-                        <p class="text-sm font-semibold text-white mb-1">No Source Media Loaded</p>
-                        <p class="text-xs text-gray-400 max-w-xs mb-4">Import an MP4, MOV, or WebM file from your device to edit, sync captions, and export in 1080p HD.</p>
-                        <label class="cursor-pointer bg-nleAccent hover:bg-nleAccentHover text-white text-xs font-semibold px-4 py-2 rounded-md transition flex items-center gap-1.5">
-                            <i data-lucide="folder-plus" class="w-4 h-4"></i>
-                            <span>Select Video File</span>
-                            <input type="file" accept="video/*" class="hidden" onchange="handleMediaImport(event)">
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Transport Bar -->
-                <div class="bg-nleHeader px-3 py-2.5 border-t border-nleBorder flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="jumpToInPoint()" title="Jump to In Point" class="p-1.5 rounded bg-[#222630] hover:bg-[#2C313D] text-gray-300 text-xs font-mono transition">
-                            <i data-lucide="skip-back" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button onclick="togglePlayback()" id="playBtn" class="w-8 h-8 rounded bg-nleAccent hover:bg-nleAccentHover text-white flex items-center justify-center transition">
-                            <i data-lucide="play" class="w-4 h-4"></i>
-                        </button>
-                        <button onclick="jumpToOutPoint()" title="Jump to Out Point" class="p-1.5 rounded bg-[#222630] hover:bg-[#2C313D] text-gray-300 text-xs font-mono transition">
-                            <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
-
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="markInPoint()" class="px-2 py-1 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-[11px] font-mono text-gray-200 transition">
-                            [ Set In
-                        </button>
-                        <button onclick="markOutPoint()" class="px-2 py-1 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-[11px] font-mono text-gray-200 transition">
-                            Set Out ]
-                        </button>
-                    </div>
-
-                    <button onclick="toggleMute()" id="muteBtn" class="p-1.5 rounded bg-[#222630] hover:bg-[#2C313D] text-gray-300 transition">
+                    <button onclick="toggleMute()" id="muteBtn" class="w-9 h-9 rounded-xl bg-bgElevated border border-borderCol text-zinc-300 flex items-center justify-center shrink-0">
                         <i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
                     </button>
                 </div>
-            </section>
 
-            <!-- RIGHT PANE (3 cols): Inspector (Fit/Fill Framing, Aspect Ratio, Caption Style) -->
-            <section class="lg:col-span-3 nle-panel rounded-lg flex flex-col overflow-hidden">
-                <div class="bg-nleHeader px-3 py-2 border-b border-nleBorder flex items-center gap-1.5">
-                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-nleAccent"></i>
-                    <span class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Inspector</span>
-                </div>
-
-                <div class="p-3 flex flex-col gap-4 overflow-y-auto">
-                    <!-- Sequence Aspect Ratio -->
-                    <div>
-                        <label class="block text-[11px] font-mono text-gray-400 uppercase mb-1.5">Sequence Aspect Ratio</label>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <button onclick="setAspectRatio('9:16')" id="ar-9-16" class="py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white">9:16 (1080×1920)</button>
-                            <button onclick="setAspectRatio('16:9')" id="ar-16-9" class="py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400">16:9 (1920×1080)</button>
-                            <button onclick="setAspectRatio('1:1')" id="ar-1-1" class="py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400">1:1 (1080×1080)</button>
-                            <button onclick="setAspectRatio('4:5')" id="ar-4-5" class="py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400">4:5 (1080×1350)</button>
-                        </div>
+                <!-- Quick Touch Trim Buttons -->
+                <div class="flex items-center justify-between gap-1.5 pt-1">
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="setIn()" class="px-2.5 py-1.5 rounded-lg bg-bgElevated active:bg-primary text-xs font-mono font-semibold text-white border border-borderCol transition">[ Set In</button>
+                        <button onclick="setOut()" class="px-2.5 py-1.5 rounded-lg bg-bgElevated active:bg-primary text-xs font-mono font-semibold text-white border border-borderCol transition">Set Out ]</button>
                     </div>
-
-                    <!-- Framing Mode: Fit with Blur BG vs Fill Crop -->
-                    <div class="pt-3 border-t border-nleBorder flex flex-col gap-2.5">
-                        <label class="block text-[11px] font-mono text-gray-400 uppercase">Scaling & Framing Mode</label>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <button onclick="setFramingMode('fit-blur')" id="fm-fit-blur" class="py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white">
-                                Fit + Blur BG
-                            </button>
-                            <button onclick="setFramingMode('fill-crop')" id="fm-fill-crop" class="py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400">
-                                Fill (Crop)
-                            </button>
-                        </div>
-
-                        <div id="blurAmountControl">
-                            <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
-                                <span>Background Blur</span>
-                                <span id="blurValLabel">28px</span>
-                            </div>
-                            <input type="range" id="blurSlider" min="8" max="60" value="28" oninput="updateTransform()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
-                        </div>
-
-                        <div>
-                            <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
-                                <span>Foreground Scale</span>
-                                <span id="zoomValLabel">100%</span>
-                            </div>
-                            <input type="range" id="zoomSlider" min="80" max="200" value="100" oninput="updateTransform()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
-                        </div>
-
-                        <div id="panXControl" class="hidden">
-                            <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
-                                <span>Horizontal Pan (X)</span>
-                                <span id="panXValLabel">0%</span>
-                            </div>
-                            <input type="range" id="panXSlider" min="-50" max="50" value="0" oninput="updateTransform()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
-                        </div>
-                    </div>
-
-                    <!-- Caption Styling -->
-                    <div class="pt-3 border-t border-nleBorder flex flex-col gap-2.5">
-                        <span class="text-[11px] font-mono text-gray-400 uppercase">Caption Track Style</span>
-
-                        <select id="captionThemeSelect" onchange="updateCaptionSettings()" class="w-full nle-subpanel rounded px-2.5 py-1.5 text-xs text-gray-200 outline-none focus:border-nleAccent">
-                            <option value="karaoke">Active Word Highlight (Pro)</option>
-                            <option value="broadcast">Broadcast Box Subtitle</option>
-                            <option value="outline">Clean White Outline</option>
-                            <option value="off">Hide Captions</option>
-                        </select>
-
-                        <div>
-                            <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
-                                <span>Vertical Position (Y)</span>
-                                <span id="capYValLabel">82%</span>
-                            </div>
-                            <input type="range" id="capYSlider" min="15" max="92" value="82" oninput="updateCaptionSettings()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
-                        </div>
-                    </div>
-
-                    <!-- Export Settings -->
-                    <div class="pt-3 border-t border-nleBorder flex flex-col gap-2">
-                        <span class="text-[11px] font-mono text-gray-400 uppercase">Render Encoding</span>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <button onclick="setQuality('1080p')" id="q-1080p" class="py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white">1080p (8 Mbps)</button>
-                            <button onclick="setQuality('720p')" id="q-720p" class="py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400">720p (4.5 Mbps)</button>
-                        </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="quickTrim(15)" class="px-2 py-1 rounded bg-zinc-900 text-[11px] font-mono text-zinc-400 hover:text-white border border-zinc-800">15s</button>
+                        <button onclick="quickTrim(30)" class="px-2 py-1 rounded bg-zinc-900 text-[11px] font-mono text-zinc-400 hover:text-white border border-zinc-800">30s</button>
+                        <button onclick="quickTrim(60)" class="px-2 py-1 rounded bg-zinc-900 text-[11px] font-mono text-zinc-400 hover:text-white border border-zinc-800">60s</button>
+                        <button onclick="quickTrim(0)" class="px-2 py-1 rounded bg-zinc-900 text-[11px] font-mono text-zinc-400 hover:text-white border border-zinc-800">Full</button>
                     </div>
                 </div>
-            </section>
+            </div>
         </div>
 
-        <!-- BOTTOM WORKSPACE ROW: Multi-Track NLE Timeline -->
-        <section class="nle-panel rounded-lg flex flex-col overflow-hidden">
-            <div class="bg-nleHeader px-3 py-2 border-b border-nleBorder flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-3 text-xs font-mono">
-                    <span class="font-semibold text-gray-200">TIMELINE</span>
-                    <span class="text-gray-500">|</span>
-                    <span class="text-gray-400">IN: <strong id="inTimeDisplay" class="text-white">00:00.0</strong></span>
-                    <span class="text-gray-400">OUT: <strong id="outTimeDisplay" class="text-white">00:00.0</strong></span>
-                    <span class="text-gray-400">DURATION: <strong id="exportDurDisplay" class="text-nleAccent">00:00.0</strong></span>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-mono text-gray-400">Quick Trim:</span>
-                    <button onclick="setQuickTrimDuration(15)" class="px-2 py-0.5 rounded bg-[#222630] hover:bg-[#2C313D] text-[11px] font-mono text-gray-300">15s</button>
-                    <button onclick="setQuickTrimDuration(30)" class="px-2 py-0.5 rounded bg-[#222630] hover:bg-[#2C313D] text-[11px] font-mono text-gray-300">30s</button>
-                    <button onclick="setQuickTrimDuration(60)" class="px-2 py-0.5 rounded bg-[#222630] hover:bg-[#2C313D] text-[11px] font-mono text-gray-300">60s</button>
-                    <button onclick="setQuickTrimDuration(0)" class="px-2 py-0.5 rounded bg-[#222630] hover:bg-[#2C313D] text-[11px] font-mono text-gray-300">Full</button>
-                </div>
+        <!-- BOTTOM / RIGHT: TABBED EDITING WORKSPACE -->
+        <div class="flex-1 lg:w-5/12 flex flex-col bg-bgMain overflow-hidden">
+            
+            <!-- Mobile/Desktop Tool Tabs -->
+            <div class="grid grid-cols-3 bg-bgCard border-b border-borderCol shrink-0">
+                <button onclick="switchTab('frame')" id="tabBtn-frame" class="py-2.5 text-xs font-semibold text-primary border-b-2 border-primary flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="crop" class="w-3.5 h-3.5"></i>
+                    <span>Reframe</span>
+                </button>
+                <button onclick="switchTab('captions')" id="tabBtn-captions" class="py-2.5 text-xs font-semibold text-zinc-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="subtitles" class="w-3.5 h-3.5"></i>
+                    <span>AI Captions</span>
+                </button>
+                <button onclick="switchTab('export')" id="tabBtn-export" class="py-2.5 text-xs font-semibold text-zinc-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Export MP4</span>
+                </button>
             </div>
 
-            <!-- Interactive Multi-Track Scrubber Area -->
-            <div class="p-3 bg-[#0D0F13] flex flex-col gap-2 select-none">
-                <div class="relative flex items-center">
-                    <input type="range" id="masterScrubber" min="0" max="1000" value="0" oninput="onScrubTimeline(this.value)" class="w-full h-2 bg-[#1D212B] rounded-lg appearance-none cursor-pointer">
+            <!-- Scrollable Tab Content Area -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+                <!-- TAB 1: REFRAME & ASPECT RATIO -->
+                <div id="tab-frame" class="space-y-4">
+                    <div>
+                        <label class="block text-[11px] font-mono uppercase text-zinc-400 mb-2">Aspect Ratio</label>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button onclick="setRatio('9:16')" id="r-9-16" class="py-2.5 rounded-xl border border-primary bg-primary/15 text-xs font-mono font-bold text-white">9:16</button>
+                            <button onclick="setRatio('1:1')" id="r-1-1" class="py-2.5 rounded-xl border border-borderCol bg-bgCard text-xs font-mono text-zinc-400">1:1</button>
+                            <button onclick="setRatio('4:5')" id="r-4-5" class="py-2.5 rounded-xl border border-borderCol bg-bgCard text-xs font-mono text-zinc-400">4:5</button>
+                            <button onclick="setRatio('16:9')" id="r-16-9" class="py-2.5 rounded-xl border border-borderCol bg-bgCard text-xs font-mono text-zinc-400">16:9</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-mono uppercase text-zinc-400 mb-2">Canvas Fit Mode</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setFitMode('fit-blur')" id="m-fit-blur" class="p-3 rounded-xl border border-primary bg-primary/15 text-left transition">
+                                <p class="text-xs font-bold text-white">Fit + Blur BG</p>
+                                <p class="text-[10px] text-zinc-400">No edge cropping</p>
+                            </button>
+                            <button onclick="setFitMode('fill-crop')" id="m-fill-crop" class="p-3 rounded-xl border border-borderCol bg-bgCard text-left transition">
+                                <p class="text-xs font-bold text-zinc-300">Fill (Zoom Crop)</p>
+                                <p class="text-[10px] text-zinc-500">Full-screen vertical</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-bgCard border border-borderCol rounded-xl p-3.5 space-y-3">
+                        <div>
+                            <div class="flex justify-between text-xs font-mono mb-1">
+                                <span class="text-zinc-400">Video Scale</span>
+                                <span id="zoomLabel" class="text-white">100%</span>
+                            </div>
+                            <input type="range" id="zoomRange" min="75" max="200" value="100" oninput="updateFrameParams()" class="w-full">
+                        </div>
+
+                        <div id="panBox" class="hidden">
+                            <div class="flex justify-between text-xs font-mono mb-1">
+                                <span class="text-zinc-400">Horizontal Pan (X)</span>
+                                <span id="panLabel" class="text-white">0%</span>
+                            </div>
+                            <input type="range" id="panRange" min="-50" max="50" value="0" oninput="updateFrameParams()" class="w-full">
+                        </div>
+
+                        <div id="blurBox">
+                            <div class="flex justify-between text-xs font-mono mb-1">
+                                <span class="text-zinc-400">Background Blur</span>
+                                <span id="blurLabel" class="text-white">24px</span>
+                            </div>
+                            <input type="range" id="blurRange" min="0" max="50" value="24" oninput="updateFrameParams()" class="w-full">
+                        </div>
+                    </div>
                 </div>
 
-                <div class="flex flex-col gap-1.5 mt-1">
-                    <!-- T1: Captions Track -->
-                    <div class="flex items-center gap-2">
-                        <span class="w-12 text-[10px] font-mono font-bold text-amber-400 shrink-0">T1 TXT</span>
-                        <div id="timelineTextTrack" class="flex-1 h-6 bg-[#14171F] rounded border border-nleBorder relative overflow-hidden flex items-center px-2">
-                            <span class="text-[10px] font-mono text-gray-500">No caption cues synced</span>
+                <!-- TAB 2: AI WHISPER CAPTIONS & .SRT -->
+                <div id="tab-captions" class="hidden space-y-3">
+                    <!-- AI Auto-Transcribe Banner -->
+                    <div class="bg-bgCard border border-borderCol rounded-xl p-3.5 flex flex-col gap-2.5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                                    On-Device Whisper AI
+                                </h3>
+                                <p id="aiStatusText" class="text-[11px] text-zinc-400">Extracts exact timestamps from video audio</p>
+                            </div>
+                            <button onclick="runWhisperAI()" id="aiTranscribeBtn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0">
+                                Auto-Transcribe
+                            </button>
+                        </div>
+                        <div id="aiProgressWrap" class="hidden w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
+                            <div id="aiProgressBar" class="bg-amber-400 h-full w-0 transition-all"></div>
                         </div>
                     </div>
 
-                    <!-- V1: Video Track -->
-                    <div class="flex items-center gap-2">
-                        <span class="w-12 text-[10px] font-mono font-bold text-blue-400 shrink-0">V1 VID</span>
-                        <div class="flex-1 h-7 bg-[#14171F] rounded border border-nleBorder relative overflow-hidden">
-                            <div id="videoTrackRegion" class="absolute top-0 bottom-0 bg-blue-600/30 border-x-2 border-blue-400 flex items-center px-2" style="left: 0%; width: 100%;">
-                                <span id="videoTrackLabel" class="text-[10px] font-mono text-blue-200 truncate">Import video to populate V1 track</span>
-                            </div>
-                        </div>
+                    <!-- Style & .SRT Controls -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="capStyle" onchange="state.capStyle = this.value" class="bg-bgCard border border-borderCol rounded-xl px-3 py-2 text-xs font-medium text-white outline-none">
+                            <option value="karaoke">Yellow Word Pop</option>
+                            <option value="box">Dark Subtitle Box</option>
+                            <option value="clean">Clean White Outline</option>
+                            <option value="off">Captions Off</option>
+                        </select>
+
+                        <label class="cursor-pointer bg-bgCard hover:bg-bgElevated border border-borderCol rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5 text-primary"></i>
+                            <span>Import .SRT</span>
+                            <input type="file" accept=".srt,.vtt,.txt" class="hidden" onchange="importSrt(event)">
+                        </label>
                     </div>
 
-                    <!-- A1: Audio Waveform Track -->
-                    <div class="flex items-center gap-2">
-                        <span class="w-12 text-[10px] font-mono font-bold text-emerald-400 shrink-0">A1 AUD</span>
-                        <div class="flex-1 h-7 bg-[#14171F] rounded border border-nleBorder relative overflow-hidden">
-                            <div id="audioTrackRegion" class="absolute top-0 bottom-0 bg-emerald-600/25 border-x-2 border-emerald-400 flex items-center gap-0.5 px-1 overflow-hidden" style="left: 0%; width: 100%;">
-                            </div>
+                    <!-- Caption Position Slider -->
+                    <div class="bg-bgCard border border-borderCol rounded-xl px-3.5 py-2.5">
+                        <div class="flex justify-between text-xs font-mono mb-1">
+                            <span class="text-zinc-400">Caption Vertical Position</span>
+                            <span id="capYLabel" class="text-white">80%</span>
                         </div>
+                        <input type="range" id="capYRange" min="15" max="90" value="80" oninput="state.capY = this.value/100; document.getElementById('capYLabel').innerText = this.value+'%'" class="w-full">
+                    </div>
+
+                    <!-- Editable Cue List -->
+                    <div id="cueContainer" class="space-y-2 pb-6">
+                        <p class="text-center text-xs text-zinc-500 py-6 font-mono">No captions yet. Tap "Auto-Transcribe" or import an .SRT file.</p>
                     </div>
                 </div>
+
+                <!-- TAB 3: EXPORT SETTINGS -->
+                <div id="tab-export" class="hidden space-y-4">
+                    <div class="bg-bgCard border border-borderCol rounded-xl p-4 space-y-3">
+                        <h3 class="text-xs font-bold uppercase font-mono text-zinc-400">Output Resolution</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setResolution('1080p')" id="res-1080p" class="p-3 rounded-xl border border-primary bg-primary/15 text-left">
+                                <p class="text-xs font-bold text-white">1080p Full HD</p>
+                                <p class="text-[10px] font-mono text-zinc-400">8 Mbps • Crisp Detail</p>
+                            </button>
+                            <button onclick="setResolution('720p')" id="res-720p" class="p-3 rounded-xl border border-borderCol bg-bgMain text-left">
+                                <p class="text-xs font-bold text-zinc-300">720p HD Fast</p>
+                                <p class="text-[10px] font-mono text-zinc-500">4.5 Mbps • Faster Render</p>
+                            </button>
+                        </div>
+
+                        <div class="pt-2 border-t border-borderCol flex justify-between text-xs font-mono">
+                            <span class="text-zinc-400">Audio Track:</span>
+                            <span class="text-emerald-400">Stereo AAC (192 kbps)</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-mono">
+                            <span class="text-zinc-400">Container:</span>
+                            <span class="text-white">Gallery-Ready .MP4</span>
+                        </div>
+                    </div>
+
+                    <button onclick="exportMP4()" class="w-full py-3.5 rounded-xl bg-primary hover:bg-primaryDark active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Render & Download MP4</span>
+                    </button>
+                </div>
+
             </div>
-        </section>
+        </div>
+    </div>
 
-    </main>
+    <script type="module">
+        import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+        env.allowLocalModels = false;
+        window.transformersPipeline = pipeline;
+    </script>
 
     <script>
         const state = {
-            hasMedia: false,
-            fileName: '',
+            hasVideo: false,
+            file: null,
             duration: 0,
-            inPoint: 0,
-            outPoint: 0,
+            inPt: 0,
+            outPt: 0,
             isPlaying: false,
             isMuted: false,
-            aspectRatio: '9:16',
-            framingMode: 'fit-blur', // 'fit-blur' | 'fill-crop'
-            blurPx: 28,
-            quality: '1080p',
+            ratio: '9:16',
+            fitMode: 'fit-blur',
             zoom: 1.0,
             panX: 0,
-            captionTheme: 'karaoke',
-            captionY: 0.82,
-            cues: [], // { id, start, end, text }
+            blur: 24,
+            res: '1080p',
+            capStyle: 'karaoke',
+            capY: 0.80,
+            cues: [], // { start, end, text }
             isExporting: false,
-            cancelExportFlag: false,
-            tapSyncActive: false,
-            tapSyncIndex: 0
+            abortFlag: false
         };
 
-        const videoEl = document.getElementById('sourceVideoEl');
+        const video = document.getElementById('srcVideo');
+        const canvas = document.getElementById('previewCanvas');
+        const ctx = canvas.getContext('2d');
 
-        // Web Audio Graph for Stereo AAC Capture
-        let audioCtx = null;
-        let sourceNode = null;
-        let monitorGain = null;
+        let audioCtx, srcNode, gainNode;
 
-        function initAudioGraph() {
+        function ensureAudio() {
             if (!audioCtx) {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                audioCtx = new Ctx({ sampleRate: 48000 });
-                sourceNode = audioCtx.createMediaElementSource(videoEl);
-                monitorGain = audioCtx.createGain();
-                monitorGain.gain.value = state.isMuted ? 0 : 1;
-                sourceNode.connect(monitorGain);
-                monitorGain.connect(audioCtx.destination);
+                const AC = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AC({ sampleRate: 48000 });
+                srcNode = audioCtx.createMediaElementSource(video);
+                gainNode = audioCtx.createGain();
+                gainNode.gain.value = state.isMuted ? 0 : 1;
+                srcNode.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
             }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
         }
 
-        function toggleMute() {
-            state.isMuted = !state.isMuted;
-            if (monitorGain) monitorGain.gain.value = state.isMuted ? 0 : 1;
-            const btn = document.getElementById('muteBtn');
-            btn.innerHTML = state.isMuted
-                ? '<i data-lucide="volume-x" class="w-4 h-4 text-gray-400"></i>'
-                : '<i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>';
-            lucide.createIcons();
+        function toast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toastText').innerText = msg;
+            el.classList.remove('-translate-y-24', 'opacity-0');
+            clearTimeout(window._tTimer);
+            window._tTimer = setTimeout(() => el.classList.add('-translate-y-24', 'opacity-0'), 3000);
         }
 
-        // --- MEDIA IMPORT & TIMELINE SETUP ---
-        function handleMediaImport(event) {
-            const file = event.target.files[0];
+        // --- TAB NAVIGATION ---
+        function switchTab(tabName) {
+            ['frame', 'captions', 'export'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                const btn = document.getElementById(`tabBtn-${t}`);
+                btn.className = t === tabName
+                    ? 'py-2.5 text-xs font-semibold text-primary border-b-2 border-primary flex items-center justify-center gap-1.5 transition'
+                    : 'py-2.5 text-xs font-semibold text-zinc-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition';
+            });
+        }
+
+        // --- LOAD MEDIA ---
+        function loadVideoFile(e) {
+            const file = e.target.files[0];
             if (!file) return;
+            state.file = file;
+            ensureAudio();
 
-            initAudioGraph();
-            const url = URL.createObjectURL(file);
-            videoEl.src = url;
-            videoEl.muted = false;
-            videoEl.loop = false;
-
-            videoEl.onloadedmetadata = () => {
-                state.hasMedia = true;
-                state.fileName = file.name;
-                state.duration = Math.max(1, videoEl.duration);
-                state.inPoint = 0;
-                state.outPoint = state.duration;
-
-                document.getElementById('emptyMonitorOverlay').classList.add('hidden');
-                document.getElementById('projectFileLabel').innerText = file.name;
-                document.getElementById('videoTrackLabel').innerText = file.name;
-
-                buildAudioWaveformBars();
-                updateTimelineUI();
-                setupCanvasResolution();
-
-                if (document.getElementById('rawScriptBox').value.trim().length > 0 && state.cues.length === 0) {
-                    processScriptInput();
-                } else {
-                    renderTimelineTextBlocks();
-                }
-
-                videoEl.currentTime = 0;
-                videoEl.play().then(() => {
-                    state.isPlaying = true;
-                    updatePlayButton();
-                }).catch(() => {});
-
-                notify("Media Imported", `${file.name} (${formatTime(state.duration)})`);
+            video.src = URL.createObjectURL(file);
+            video.muted = false;
+            video.onloadedmetadata = () => {
+                state.hasVideo = true;
+                state.duration = Math.max(0.5, video.duration);
+                state.inPt = 0;
+                state.outPt = state.duration;
+                document.getElementById('emptyState').classList.add('hidden');
+                updateCanvasDims();
+                updateTrimLabels();
+                video.currentTime = 0;
+                video.play().then(() => { state.isPlaying = true; syncPlayIcon(); }).catch(() => {});
+                toast(`Loaded: ${file.name}`);
             };
         }
 
-        function buildAudioWaveformBars() {
-            const container = document.getElementById('audioTrackRegion');
-            container.innerHTML = '';
-            for (let i = 0; i < 90; i++) {
-                const bar = document.createElement('div');
-                const hPct = 20 + Math.abs(Math.sin(i * 0.45) * 65 + Math.cos(i * 1.1) * 15);
-                bar.className = 'flex-1 bg-emerald-400/70 rounded-xs';
-                bar.style.height = `${Math.min(95, hPct)}%`;
-                container.appendChild(bar);
-            }
-        }
-
-        // --- TRANSPORT & TRIM IN/OUT CONTROLS ---
-        function togglePlayback() {
-            if (!state.hasMedia) return;
-            initAudioGraph();
-            if (videoEl.paused) {
-                if (videoEl.currentTime >= state.outPoint) {
-                    videoEl.currentTime = state.inPoint;
-                }
-                videoEl.play();
+        // --- TRANSPORT & TRIM ---
+        function togglePlay() {
+            if (!state.hasVideo) return;
+            ensureAudio();
+            if (video.paused) {
+                if (video.currentTime >= state.outPt) video.currentTime = state.inPt;
+                video.play();
                 state.isPlaying = true;
             } else {
-                videoEl.pause();
+                video.pause();
                 state.isPlaying = false;
             }
-            updatePlayButton();
+            syncPlayIcon();
         }
 
-        function updatePlayButton() {
-            const btn = document.getElementById('playBtn');
-            btn.innerHTML = state.isPlaying
+        function syncPlayIcon() {
+            document.getElementById('playPauseBtn').innerHTML = state.isPlaying
                 ? '<i data-lucide="pause" class="w-4 h-4"></i>'
                 : '<i data-lucide="play" class="w-4 h-4"></i>';
             lucide.createIcons();
         }
 
-        function onScrubTimeline(sliderVal) {
-            if (!state.hasMedia) return;
-            const target = (sliderVal / 1000) * state.duration;
-            videoEl.currentTime = target;
+        function toggleMute() {
+            state.isMuted = !state.isMuted;
+            if (gainNode) gainNode.gain.value = state.isMuted ? 0 : 1;
+            document.getElementById('muteBtn').innerHTML = state.isMuted
+                ? '<i data-lucide="volume-x" class="w-4 h-4 text-zinc-500"></i>'
+                : '<i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>';
+            lucide.createIcons();
         }
 
-        function markInPoint() {
-            if (!state.hasMedia) return;
-            state.inPoint = Math.min(videoEl.currentTime, state.outPoint - 1);
-            updateTimelineUI();
-            notify("In Point Set", formatTime(state.inPoint));
+        function seekScrubber(val) {
+            if (!state.hasVideo) return;
+            video.currentTime = (val / 1000) * state.duration;
         }
 
-        function markOutPoint() {
-            if (!state.hasMedia) return;
-            state.outPoint = Math.max(videoEl.currentTime, state.inPoint + 1);
-            updateTimelineUI();
-            notify("Out Point Set", formatTime(state.outPoint));
+        function setIn() {
+            if (!state.hasVideo) return;
+            state.inPt = Math.min(video.currentTime, state.outPt - 0.5);
+            updateTrimLabels();
+            toast(`In point: ${fmt(state.inPt)}`);
         }
 
-        function setQuickTrimDuration(sec) {
-            if (!state.hasMedia) return;
-            if (sec === 0) {
-                state.inPoint = 0;
-                state.outPoint = state.duration;
-            } else {
-                state.outPoint = Math.min(state.duration, state.inPoint + sec);
+        function setOut() {
+            if (!state.hasVideo) return;
+            state.outPt = Math.max(video.currentTime, state.inPt + 0.5);
+            updateTrimLabels();
+            toast(`Out point: ${fmt(state.outPt)}`);
+        }
+
+        function quickTrim(sec) {
+            if (!state.hasVideo) return;
+            if (sec === 0) { state.inPt = 0; state.outPt = state.duration; }
+            else { state.outPt = Math.min(state.duration, state.inPt + sec); }
+            updateTrimLabels();
+        }
+
+        function updateTrimLabels() {
+            const span = Math.max(0, state.outPt - state.inPt);
+            document.getElementById('trimSpanLabel').innerText = `Clip: ${fmt(state.inPt)} → ${fmt(state.outPt)} (${span.toFixed(1)}s)`;
+            document.getElementById('totTimeLabel').innerText = fmt(state.duration);
+        }
+
+        // --- FRAMING & ASPECT RATIO ---
+        function setRatio(r) {
+            state.ratio = r;
+            ['9:16', '1:1', '4:5', '16:9'].forEach(item => {
+                const btn = document.getElementById(`r-${item.replace(':', '-')}`);
+                btn.className = item === r
+                    ? 'py-2.5 rounded-xl border border-primary bg-primary/15 text-xs font-mono font-bold text-white'
+                    : 'py-2.5 rounded-xl border border-borderCol bg-bgCard text-xs font-mono text-zinc-400';
+            });
+            updateCanvasDims();
+        }
+
+        function setFitMode(m) {
+            state.fitMode = m;
+            ['fit-blur', 'fill-crop'].forEach(item => {
+                const btn = document.getElementById(`m-${item}`);
+                btn.className = item === m
+                    ? 'p-3 rounded-xl border border-primary bg-primary/15 text-left transition'
+                    : 'p-3 rounded-xl border border-borderCol bg-bgCard text-left transition';
+            });
+            document.getElementById('blurBox').classList.toggle('hidden', m !== 'fit-blur');
+            document.getElementById('panBox').classList.toggle('hidden', m !== 'fill-crop');
+        }
+
+        function setResolution(res) {
+            state.res = res;
+            ['1080p', '720p'].forEach(item => {
+                const btn = document.getElementById(`res-${item}`);
+                btn.className = item === res
+                    ? 'p-3 rounded-xl border border-primary bg-primary/15 text-left'
+                    : 'p-3 rounded-xl border border-borderCol bg-bgMain text-left';
+            });
+            updateCanvasDims();
+        }
+
+        function updateFrameParams() {
+            state.zoom = document.getElementById('zoomRange').value / 100;
+            state.panX = document.getElementById('panRange').value / 100;
+            state.blur = parseInt(document.getElementById('blurRange').value, 10);
+            document.getElementById('zoomLabel').innerText = `${Math.round(state.zoom * 100)}%`;
+            document.getElementById('panLabel').innerText = `${Math.round(state.panX * 100)}%`;
+            document.getElementById('blurLabel').innerText = `${state.blur}px`;
+        }
+
+        function updateCanvasDims() {
+            const hd = state.res === '1080p';
+            if (state.ratio === '9:16') { canvas.width = hd ? 1080 : 720; canvas.height = hd ? 1920 : 1280; }
+            else if (state.ratio === '1:1') { canvas.width = hd ? 1080 : 720; canvas.height = hd ? 1080 : 720; }
+            else if (state.ratio === '4:5') { canvas.width = hd ? 1080 : 720; canvas.height = hd ? 1350 : 900; }
+            else { canvas.width = hd ? 1920 : 1280; canvas.height = hd ? 1080 : 720; }
+            document.getElementById('resTag').innerText = `${state.ratio} ${state.res}`;
+        }
+
+        // --- ON-DEVICE WHISPER AI TRANSCRIPTION ---
+        async function runWhisperAI() {
+            if (!state.hasVideo || !state.file) {
+                toast("Open a video file first");
+                return;
             }
-            updateTimelineUI();
-        }
-
-        function jumpToInPoint() {
-            if (!state.hasMedia) return;
-            videoEl.currentTime = state.inPoint;
-        }
-
-        function jumpToOutPoint() {
-            if (!state.hasMedia) return;
-            videoEl.currentTime = state.outPoint;
-        }
-
-        function updateTimelineUI() {
-            const dur = Math.max(0.1, state.duration);
-            const leftPct = (state.inPoint / dur) * 100;
-            const widthPct = Math.max(1, ((state.outPoint - state.inPoint) / dur) * 100);
-
-            const vTrack = document.getElementById('videoTrackRegion');
-            const aTrack = document.getElementById('audioTrackRegion');
-            vTrack.style.left = `${leftPct}%`;
-            vTrack.style.width = `${widthPct}%`;
-            aTrack.style.left = `${leftPct}%`;
-            aTrack.style.width = `${widthPct}%`;
-
-            document.getElementById('inTimeDisplay').innerText = formatTime(state.inPoint);
-            document.getElementById('outTimeDisplay').innerText = formatTime(state.outPoint);
-            document.getElementById('exportDurDisplay').innerText = formatTime(state.outPoint - state.inPoint);
-        }
-
-        // --- .SRT PARSER & SCRIPT PROCESSOR ---
-        function parseSrtTimestampToSeconds(tsString) {
-            // Supports 00:01:12,450 or 00:01:12.450 or 01:12.450
-            const clean = tsString.trim().replace(',', '.');
-            const parts = clean.split(':');
-            if (parts.length === 3) {
-                return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
-            } else if (parts.length === 2) {
-                return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+            if (!window.transformersPipeline) {
+                toast("AI engine still loading, try again in 3 seconds");
+                return;
             }
-            return parseFloat(clean) || 0;
-        }
 
-        function tryParseSrtBlocks(rawText) {
-            // Match standard SRT blocks: optional index, start --> end, and 1+ text lines
-            const blockRegex = /(?:^\d+\s*\r?\n)?(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})[^\r\n]*\r?\n([\s\S]*?)(?=\r?\n\r?\n|\r?\n\d+\s*\r?\n\d{1,2}:\d{2}|$)/gm;
-            const parsed = [];
-            let match;
-            while ((match = blockRegex.exec(rawText)) !== null) {
-                const startSec = parseSrtTimestampToSeconds(match[1]);
-                const endSec = parseSrtTimestampToSeconds(match[2]);
-                const cleanText = match[3]
-                    .replace(/<[^>]+>/g, '') // Strip HTML tags like <i>
-                    .replace(/\r?\n/g, ' ')
-                    .trim();
-                if (cleanText && endSec > startSec) {
-                    parsed.push({
-                        id: parsed.length + 1,
-                        start: startSec,
-                        end: endSec,
-                        text: cleanText
-                    });
-                }
+            const btn = document.getElementById('aiTranscribeBtn');
+            const status = document.getElementById('aiStatusText');
+            const pWrap = document.getElementById('aiProgressWrap');
+            const pBar = document.getElementById('aiProgressBar');
+
+            btn.disabled = true;
+            btn.innerText = "Working...";
+            pWrap.classList.remove('hidden');
+            pBar.style.width = '15%';
+            status.innerText = "Decoding audio track...";
+
+            try {
+                // Decode video file audio into 16kHz Float32Array required by Whisper
+                const arrayBuf = await state.file.arrayBuffer();
+                const offlineCtx = new OfflineAudioContext(1, Math.ceil(state.duration * 16000), 16000);
+                const decoded = await offlineCtx.decodeAudioData(arrayBuf);
+                const channelData = decoded.getChannelData(0);
+
+                pBar.style.width = '40%';
+                status.innerText = "Loading Whisper AI model (~40MB first run)...";
+
+                const transcriber = await window.transformersPipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', {
+                    progress_callback: (d) => {
+                        if (d.status === 'progress' && d.progress) {
+                            pBar.style.width = `${40 + Math.round(d.progress * 0.4)}%`;
+                        }
+                    }
+                });
+
+                status.innerText = "Transcribing speech timestamps...";
+                pBar.style.width = '85%';
+
+                const output = await transcriber(channelData, {
+                    chunk_length_s: 30,
+                    stride_length_s: 5,
+                    return_timestamps: true
+                });
+
+                state.cues = (output.chunks || []).map(c => ({
+                    start: c.timestamp[0] ?? 0,
+                    end: c.timestamp[1] ?? ((c.timestamp[0] ?? 0) + 2.5),
+                    text: c.text.trim()
+                })).filter(c => c.text.length > 0);
+
+                renderCues();
+                pBar.style.width = '100%';
+                status.innerText = `Done! ${state.cues.length} speech-synced cues generated.`;
+                toast(`Generated ${state.cues.length} AI captions`);
+            } catch (err) {
+                console.error(err);
+                status.innerText = "Audio decode failed (video may have no audio track).";
+                toast("Could not transcribe audio track");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Auto-Transcribe";
+                setTimeout(() => pWrap.classList.add('hidden'), 1500);
             }
-            return parsed;
         }
 
-        function handleSrtFileUpload(event) {
-            const file = event.target.files[0];
+        function importSrt(e) {
+            const file = e.target.files[0];
             if (!file) return;
-
             const reader = new FileReader();
-            reader.onload = (e) => {
-                const content = e.target.result;
-                document.getElementById('rawScriptBox').value = content;
-                document.getElementById('wordsPerCueSelect').value = 'auto';
-                processScriptInput();
-                notify(".SRT Imported", `Loaded ${state.cues.length} timestamped captions from ${file.name}`);
+            reader.onload = (ev) => {
+                const raw = ev.target.result;
+                const regex = /(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})[^\r\n]*\r?\n([\s\S]*?)(?=\r?\n\r?\n|\r?\n\d+\s*\r?\n\d{1,2}:\d{2}|$)/gm;
+                const parsed = [];
+                let m;
+                const toSec = (s) => {
+                    const p = s.replace(',', '.').split(':');
+                    return parseFloat(p[0])*3600 + parseFloat(p[1])*60 + parseFloat(p[2]);
+                };
+                while ((m = regex.exec(raw)) !== null) {
+                    const text = m[3].replace(/<[^>]+>/g, '').replace(/\r?\n/g, ' ').trim();
+                    if (text) parsed.push({ start: toSec(m[1]), end: toSec(m[2]), text });
+                }
+                if (parsed.length > 0) {
+                    state.cues = parsed;
+                    renderCues();
+                    toast(`Imported ${parsed.length} .SRT cues`);
+                } else {
+                    toast("No valid .SRT timestamps found");
+                }
             };
             reader.readAsText(file);
         }
 
-        function processScriptInput() {
-            const rawText = document.getElementById('rawScriptBox').value.trim();
-            if (!rawText) {
-                state.cues = [];
-                renderCueEditorList();
-                renderTimelineTextBlocks();
-                return;
-            }
-
-            const mode = document.getElementById('wordsPerCueSelect').value;
-
-            // 1. Check if raw text contains valid .SRT timestamps
-            if (mode === 'auto' && rawText.includes('-->')) {
-                const srtCues = tryParseSrtBlocks(rawText);
-                if (srtCues.length > 0) {
-                    state.cues = srtCues;
-                    // Auto-adjust In/Out points if video is loaded and cues fall inside duration
-                    if (state.hasMedia) {
-                        const firstStart = Math.max(0, srtCues[0].start);
-                        const lastEnd = Math.min(state.duration, srtCues[srtCues.length - 1].end);
-                        if (lastEnd > firstStart) {
-                            state.inPoint = firstStart;
-                            state.outPoint = lastEnd;
-                            updateTimelineUI();
-                        }
-                    }
-                    renderCueEditorList();
-                    renderTimelineTextBlocks();
-                    notify(".SRT Parsed", `${srtCues.length} exact timestamp cues synced`);
-                    return;
-                }
-            }
-
-            // 2. Otherwise split plain script into clean phrases
-            let phrases = [];
-            if (mode === 'line' || mode === 'auto') {
-                phrases = rawText
-                    .split(/\r?\n+/)
-                    .map(l => l.trim())
-                    .filter(Boolean);
-            } else {
-                const maxWords = parseInt(mode, 10) || 5;
-                const sentences = rawText.replace(/\r?\n+/g, ' ').split(/(?<=[.!?])\s+/);
-                for (const sentence of sentences) {
-                    const words = sentence.trim().split(/\s+/).filter(Boolean);
-                    for (let i = 0; i < words.length; i += maxWords) {
-                        phrases.push(words.slice(i, i + maxWords).join(' '));
-                    }
-                }
-            }
-
-            const startRange = state.hasMedia ? state.inPoint : 0;
-            const endRange = state.hasMedia ? state.outPoint : Math.max(15, phrases.length * 2.5);
-            const totalSpan = Math.max(1, endRange - startRange);
-
-            const weights = phrases.map(p => Math.max(4, p.length));
-            const totalWeight = weights.reduce((a, b) => a + b, 0);
-
-            let cursor = startRange;
-            state.cues = phrases.map((phrase, idx) => {
-                const cueDur = (weights[idx] / totalWeight) * totalSpan;
-                const cueStart = cursor;
-                const cueEnd = idx === phrases.length - 1 ? endRange : cursor + cueDur;
-                cursor = cueEnd;
-                return {
-                    id: idx + 1,
-                    start: cueStart,
-                    end: cueEnd,
-                    text: phrase
-                };
-            });
-
-            renderCueEditorList();
-            renderTimelineTextBlocks();
-            notify("Cues Loaded", `${state.cues.length} lines ready — use Tap-Sync for exact pacing`);
-        }
-
-        // --- INTERACTIVE TAP-TO-SYNC TIMING ENGINE ---
-        function toggleTapSyncSession() {
-            if (!state.hasMedia) {
-                notify("Import Media First", "Load a video before running Tap-to-Sync.");
-                return;
-            }
-
+        function renderCues() {
+            const box = document.getElementById('cueContainer');
             if (state.cues.length === 0) {
-                processScriptInput();
-                if (state.cues.length === 0) {
-                    notify("No Script Lines", "Paste your script lines into the box first.");
-                    return;
-                }
-            }
-
-            const toggleBtn = document.getElementById('tapSyncToggleBtn');
-            const stampBtn = document.getElementById('stampCueBtn');
-            const statusText = document.getElementById('tapSyncStatusText');
-
-            if (state.tapSyncActive) {
-                // Finish Tap-Sync session
-                state.tapSyncActive = false;
-                videoEl.pause();
-                state.isPlaying = false;
-                updatePlayButton();
-                toggleBtn.innerHTML = `<i data-lucide="timer" class="w-3.5 h-3.5"></i><span>Start Tap-Sync</span>`;
-                stampBtn.disabled = true;
-                statusText.innerText = "Sync Saved";
-                lucide.createIcons();
-                renderCueEditorList();
-                renderTimelineTextBlocks();
-                notify("Tap-Sync Complete", "All cue timestamps locked to your taps");
+                box.innerHTML = `<p class="text-center text-xs text-zinc-500 py-6 font-mono">No captions yet.</p>`;
                 return;
             }
-
-            // Start Tap-Sync from In-Point
-            state.tapSyncActive = true;
-            state.tapSyncIndex = 0;
-
-            initAudioGraph();
-            if (state.isMuted) toggleMute();
-            videoEl.currentTime = state.inPoint;
-            state.cues[0].start = state.inPoint;
-            state.cues[0].end = Math.min(state.outPoint, state.inPoint + 3);
-
-            videoEl.play();
-            state.isPlaying = true;
-            updatePlayButton();
-
-            toggleBtn.innerHTML = `<i data-lucide="square" class="w-3.5 h-3.5 text-red-400"></i><span>Finish Sync</span>`;
-            stampBtn.disabled = false;
-            statusText.innerText = `Line 1 / ${state.cues.length}`;
-            lucide.createIcons();
-            renderCueEditorList();
-            notify("Tap-Sync Started", "Tap 'Stamp Next Line' each time the speaker starts the next line");
-        }
-
-        function stampNextTapCue() {
-            if (!state.tapSyncActive || !state.hasMedia) return;
-
-            const nowSec = videoEl.currentTime;
-            const currentIdx = state.tapSyncIndex;
-
-            // Close current cue at exact playhead moment
-            if (state.cues[currentIdx]) {
-                state.cues[currentIdx].end = Math.max(state.cues[currentIdx].start + 0.3, nowSec);
-            }
-
-            const nextIdx = currentIdx + 1;
-            if (nextIdx >= state.cues.length) {
-                // Reached end of script
-                toggleTapSyncSession();
-                return;
-            }
-
-            // Open next cue at exact playhead moment
-            state.tapSyncIndex = nextIdx;
-            state.cues[nextIdx].start = nowSec;
-            state.cues[nextIdx].end = Math.min(state.outPoint, nowSec + 4.0);
-
-            document.getElementById('tapSyncStatusText').innerText = `Line ${nextIdx + 1} / ${state.cues.length}`;
-            renderCueEditorList();
-            renderTimelineTextBlocks();
-        }
-
-        function exportSrtFile() {
-            if (state.cues.length === 0) {
-                notify("Nothing to Export", "Add or sync caption cues first.");
-                return;
-            }
-            const fmtSrt = (sec) => {
-                const h = Math.floor(sec / 3600);
-                const m = Math.floor((sec % 3600) / 60);
-                const s = Math.floor(sec % 60);
-                const ms = Math.round((sec - Math.floor(sec)) * 1000);
-                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
-            };
-            const srtBody = state.cues
-                .map((c, i) => `${i + 1}\n${fmtSrt(c.start)} --> ${fmtSrt(c.end)}\n${c.text}\n`)
-                .join('\n');
-
-            const blob = new Blob([srtBody], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'captions_synced.srt';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 3000);
-            notify(".SRT Saved", "Downloaded captions_synced.srt");
-        }
-
-        function renderCueEditorList() {
-            const container = document.getElementById('cueListContainer');
-            document.getElementById('cueCounterBadge').innerText = `${state.cues.length} cues`;
-
-            if (state.cues.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 text-xs text-gray-500 font-mono">No caption cues synced yet.</div>`;
-                return;
-            }
-
-            container.innerHTML = '';
-            state.cues.forEach((cue, idx) => {
-                const isTapTarget = state.tapSyncActive && idx === state.tapSyncIndex;
-                const highlightClass = isTapTarget
-                    ? 'border-emerald-500 bg-emerald-500/10'
-                    : 'border-[#252932] bg-[#0E1014] hover:border-gray-600';
-
-                const row = document.createElement('div');
-                row.className = `rounded border p-2 flex flex-col gap-1 transition ${highlightClass}`;
-                row.innerHTML = `
-                    <div class="flex items-center justify-between text-[10px] font-mono text-amber-400">
-                        <span class="cursor-pointer hover:underline" onclick="seekToTime(${cue.start})">#${cue.id} • ${formatTime(cue.start)} → ${formatTime(cue.end)}</span>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="nudgeCue(${idx}, -0.25)" title="Shift earlier (-0.25s)" class="text-gray-400 hover:text-white px-1">-0.25s</button>
-                            <button onclick="nudgeCue(${idx}, 0.25)" title="Shift later (+0.25s)" class="text-gray-400 hover:text-white px-1">+0.25s</button>
-                            <button onclick="deleteCue(${idx})" class="text-gray-500 hover:text-red-400 pl-1">×</button>
-                        </div>
+            box.innerHTML = '';
+            state.cues.forEach((c, i) => {
+                const div = document.createElement('div');
+                div.className = 'bg-bgCard border border-borderCol rounded-xl p-2.5 flex flex-col gap-1';
+                div.innerHTML = `
+                    <div class="flex justify-between text-[10px] font-mono text-amber-400">
+                        <span onclick="video.currentTime=${c.start}" class="cursor-pointer underline">${fmt(c.start)} → ${fmt(c.end)}</span>
+                        <button onclick="state.cues.splice(${i},1); renderCues();" class="text-zinc-500 hover:text-red-400">Delete</button>
                     </div>
-                    <input type="text" value="${cue.text.replace(/"/g, '&quot;')}" oninput="editCueText(${idx}, this.value)" class="w-full bg-transparent text-xs text-white font-medium outline-none border-b border-transparent focus:border-nleAccent pb-0.5">
+                    <input type="text" value="${c.text.replace(/"/g, '&quot;')}" oninput="state.cues[${i}].text=this.value" class="bg-transparent text-xs text-white font-medium outline-none">
                 `;
-                container.appendChild(row);
+                box.appendChild(div);
             });
         }
 
-        function nudgeCue(idx, delta) {
-            const cue = state.cues[idx];
-            if (!cue) return;
-            const dur = cue.end - cue.start;
-            cue.start = Math.max(0, cue.start + delta);
-            cue.end = cue.start + dur;
-            renderCueEditorList();
-            renderTimelineTextBlocks();
-        }
-
-        function editCueText(idx, val) {
-            if (state.cues[idx]) state.cues[idx].text = val;
-        }
-
-        function deleteCue(idx) {
-            state.cues.splice(idx, 1);
-            renderCueEditorList();
-            renderTimelineTextBlocks();
-        }
-
-        function seekToTime(sec) {
-            if (!state.hasMedia) return;
-            videoEl.currentTime = sec;
-        }
-
-        function renderTimelineTextBlocks() {
-            const track = document.getElementById('timelineTextTrack');
-            if (state.cues.length === 0 || !state.hasMedia) {
-                track.innerHTML = `<span class="text-[10px] font-mono text-gray-500">${state.cues.length > 0 ? `${state.cues.length} cues ready` : 'No caption cues synced'}</span>`;
-                return;
-            }
-
-            track.innerHTML = '';
-            const dur = Math.max(0.1, state.duration);
-            state.cues.forEach(cue => {
-                const left = (cue.start / dur) * 100;
-                const width = Math.max(0.5, ((cue.end - cue.start) / dur) * 100);
-                const block = document.createElement('div');
-                block.className = 'absolute top-0.5 bottom-0.5 bg-amber-500/35 border-x border-amber-400/70 rounded-xs px-1 overflow-hidden text-[9px] font-mono text-amber-200 whitespace-nowrap flex items-center';
-                block.style.left = `${left}%`;
-                block.style.width = `${width}%`;
-                block.innerText = cue.text;
-                track.appendChild(block);
-            });
-        }
-
-        // --- INSPECTOR & FRAMING CONTROLS ---
-        function setAspectRatio(ratio) {
-            state.aspectRatio = ratio;
-            ['9:16', '16:9', '1:1', '4:5'].forEach(r => {
-                const btn = document.getElementById(`ar-${r.replace(':', '-')}`);
-                if (btn) {
-                    btn.className = r === ratio
-                        ? 'py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white'
-                        : 'py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400';
-                }
-            });
-            setupCanvasResolution();
-        }
-
-        function setFramingMode(mode) {
-            state.framingMode = mode;
-            ['fit-blur', 'fill-crop'].forEach(m => {
-                const btn = document.getElementById(`fm-${m}`);
-                if (btn) {
-                    btn.className = m === mode
-                        ? 'py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white'
-                        : 'py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400';
-                }
-            });
-            document.getElementById('blurAmountControl').classList.toggle('hidden', mode !== 'fit-blur');
-            document.getElementById('panXControl').classList.toggle('hidden', mode !== 'fill-crop');
-        }
-
-        function setQuality(q) {
-            state.quality = q;
-            ['1080p', '720p'].forEach(item => {
-                const btn = document.getElementById(`q-${item}`);
-                if (btn) {
-                    btn.className = item === q
-                        ? 'py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white'
-                        : 'py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400';
-                }
-            });
-            setupCanvasResolution();
-        }
-
-        function updateTransform() {
-            const z = parseInt(document.getElementById('zoomSlider').value, 10);
-            const px = parseInt(document.getElementById('panXSlider').value, 10);
-            const b = parseInt(document.getElementById('blurSlider').value, 10);
-            state.zoom = z / 100;
-            state.panX = px / 100;
-            state.blurPx = b;
-            document.getElementById('zoomValLabel').innerText = `${z}%`;
-            document.getElementById('panXValLabel').innerText = `${px}%`;
-            document.getElementById('blurValLabel').innerText = `${b}px`;
-        }
-
-        function updateCaptionSettings() {
-            state.captionTheme = document.getElementById('captionThemeSelect').value;
-            const yVal = parseInt(document.getElementById('capYSlider').value, 10);
-            state.captionY = yVal / 100;
-            document.getElementById('capYValLabel').innerText = `${yVal}%`;
-        }
-
-        function setupCanvasResolution() {
-            const canvas = document.getElementById('programCanvas');
-            const is1080 = state.quality === '1080p';
-            if (state.aspectRatio === '9:16') {
-                canvas.width = is1080 ? 1080 : 720;
-                canvas.height = is1080 ? 1920 : 1280;
-            } else if (state.aspectRatio === '16:9') {
-                canvas.width = is1080 ? 1920 : 1280;
-                canvas.height = is1080 ? 1080 : 720;
-            } else if (state.aspectRatio === '1:1') {
-                canvas.width = is1080 ? 1080 : 720;
-                canvas.height = is1080 ? 1080 : 720;
-            } else {
-                canvas.width = is1080 ? 1080 : 720;
-                canvas.height = is1080 ? 1350 : 900;
-            }
-            document.getElementById('monitorResBadge').innerText = `${canvas.width}×${canvas.height}`;
-        }
-
-        // --- PROGRAM MONITOR COMPOSITOR (FIT + BLUR BG OR FILL CROP + EXACT TIMED CAPTIONS) ---
-        function compositeFrameAtTime(timeSec) {
-            const canvas = document.getElementById('programCanvas');
-            const ctx = canvas.getContext('2d');
+        // --- CANVAS RENDERER ---
+        function drawFrame(t) {
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
+            const w = canvas.width, h = canvas.height;
 
-            const w = canvas.width;
-            const h = canvas.height;
-
-            ctx.fillStyle = '#08090B';
+            ctx.fillStyle = '#050507';
             ctx.fillRect(0, 0, w, h);
 
-            if (state.hasMedia && videoEl.readyState >= 2) {
-                const vw = videoEl.videoWidth;
-                const vh = videoEl.videoHeight;
-                const targetAspect = w / h;
-                const videoAspect = vw / vh;
+            if (state.hasVideo && video.readyState >= 2) {
+                const vw = video.videoWidth, vh = video.videoHeight;
+                const tAsp = w / h, vAsp = vw / vh;
 
-                if (state.framingMode === 'fit-blur') {
-                    // 1. Draw full-bleed blurred & darkened background fill
+                if (state.fitMode === 'fit-blur') {
                     ctx.save();
-                    ctx.filter = `blur(${state.blurPx}px) brightness(0.45)`;
-                    let bgSw, bgSh, bgSx, bgSy;
-                    if (videoAspect > targetAspect) {
-                        bgSh = vh;
-                        bgSw = vh * targetAspect;
-                        bgSx = (vw - bgSw) / 2;
-                        bgSy = 0;
-                    } else {
-                        bgSw = vw;
-                        bgSh = vw / targetAspect;
-                        bgSx = 0;
-                        bgSy = (vh - bgSh) / 2;
-                    }
-                    // Overscan slightly to prevent blurred edge transparency
-                    ctx.drawImage(videoEl, bgSx, bgSy, bgSw, bgSh, -40, -40, w + 80, h + 80);
+                    ctx.filter = `blur(${state.blur}px) brightness(0.45)`;
+                    let bsw, bsh, bsx, bsy;
+                    if (vAsp > tAsp) { bsh = vh; bsw = vh * tAsp; bsx = (vw - bsw)/2; bsy = 0; }
+                    else { bsw = vw; bsh = vw / tAsp; bsx = 0; bsy = (vh - bsh)/2; }
+                    ctx.drawImage(video, bsx, bsy, bsw, bsh, -30, -30, w + 60, h + 60);
                     ctx.restore();
 
-                    // 2. Draw crisp full-frame foreground centered with optional scale
-                    let fgW, fgH;
-                    if (videoAspect > targetAspect) {
-                        fgW = w * state.zoom;
-                        fgH = (w / videoAspect) * state.zoom;
-                    } else {
-                        fgH = h * state.zoom;
-                        fgW = (h * videoAspect) * state.zoom;
-                    }
-                    const dx = (w - fgW) / 2;
-                    const dy = (h - fgH) / 2;
-                    ctx.drawImage(videoEl, 0, 0, vw, vh, dx, dy, fgW, fgH);
+                    let fw, fh;
+                    if (vAsp > tAsp) { fw = w * state.zoom; fh = (w / vAsp) * state.zoom; }
+                    else { fh = h * state.zoom; fw = (h * vAsp) * state.zoom; }
+                    ctx.drawImage(video, 0, 0, vw, vh, (w - fw)/2, (h - fh)/2, fw, fh);
                 } else {
-                    // Fill (Crop) mode with Zoom & Horizontal Pan
-                    let baseSw, baseSh;
-                    if (videoAspect > targetAspect) {
-                        baseSh = vh;
-                        baseSw = vh * targetAspect;
-                    } else {
-                        baseSw = vw;
-                        baseSh = vw / targetAspect;
-                    }
-
-                    const sw = baseSw / state.zoom;
-                    const sh = baseSh / state.zoom;
-                    const maxOffsetX = (vw - sw) / 2;
-                    const sx = Math.max(0, Math.min(vw - sw, (vw - sw) / 2 + state.panX * maxOffsetX * 2));
-                    const sy = (vh - sh) / 2;
-
-                    ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, w, h);
+                    let bsw, bsh;
+                    if (vAsp > tAsp) { bsh = vh; bsw = vh * tAsp; }
+                    else { bsw = vw; bsh = vw / tAsp; }
+                    const sw = bsw / state.zoom, sh = bsh / state.zoom;
+                    const maxX = (vw - sw) / 2;
+                    const sx = Math.max(0, Math.min(vw - sw, maxX + state.panX * maxX * 2));
+                    ctx.drawImage(video, sx, (vh - sh)/2, sw, sh, 0, 0, w, h);
                 }
             }
 
-            // Render Active Caption Cue matched to exact timeSec
-            if (state.captionTheme !== 'off' && state.cues.length > 0) {
-                const activeCue = state.cues.find(c => timeSec >= c.start && timeSec <= c.end);
-                if (activeCue) {
-                    const cueProgress = Math.max(0, Math.min(0.999, (timeSec - activeCue.start) / Math.max(0.05, activeCue.end - activeCue.start)));
-                    drawStyledCaption(ctx, activeCue.text, cueProgress, w, h);
+            if (state.capStyle !== 'off' && state.cues.length > 0) {
+                const cue = state.cues.find(c => t >= c.start && t <= c.end);
+                if (cue) {
+                    const prog = Math.max(0, Math.min(0.999, (t - cue.start) / Math.max(0.05, cue.end - cue.start)));
+                    drawCaption(cue.text, prog, w, h);
                 }
             }
         }
 
-        function drawStyledCaption(ctx, text, progress, w, h) {
+        function drawCaption(text, prog, w, h) {
             ctx.save();
-            const fontSize = Math.floor(w * 0.052);
-            ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const fs = Math.floor(w * 0.052);
+            ctx.font = `800 ${fs}px "Plus Jakarta Sans", sans-serif`;
             ctx.textBaseline = 'middle';
 
             const words = text.split(/\s+/).filter(Boolean);
-            const activeWordIdx = Math.floor(progress * words.length);
-            const maxLineWidth = w * 0.86;
-
-            const lines = [];
-            let currentLine = [];
-            let currentWidth = 0;
+            const activeIdx = Math.floor(prog * words.length);
+            const maxW = w * 0.86;
             const spaceW = ctx.measureText(' ').width;
 
-            words.forEach((word, globalIdx) => {
-                const wordW = ctx.measureText(word).width;
-                if (currentLine.length > 0 && currentWidth + spaceW + wordW > maxLineWidth) {
-                    lines.push({ items: currentLine, width: currentWidth });
-                    currentLine = [{ word, globalIdx, width: wordW }];
-                    currentWidth = wordW;
+            const lines = [];
+            let cur = [], curW = 0;
+            words.forEach((word, idx) => {
+                const ww = ctx.measureText(word).width;
+                if (cur.length && curW + spaceW + ww > maxW) {
+                    lines.push({ items: cur, width: curW });
+                    cur = [{ word, idx, ww }]; curW = ww;
                 } else {
-                    currentWidth += (currentLine.length > 0 ? spaceW : 0) + wordW;
-                    currentLine.push({ word, globalIdx, width: wordW });
+                    curW += (cur.length ? spaceW : 0) + ww;
+                    cur.push({ word, idx, ww });
                 }
             });
-            if (currentLine.length > 0) lines.push({ items: currentLine, width: currentWidth });
+            if (cur.length) lines.push({ items: cur, width: curW });
 
-            const lineHeight = fontSize * 1.3;
-            const blockH = lines.length * lineHeight;
-            const startY = h * state.captionY - blockH / 2 + lineHeight / 2;
+            const lh = fs * 1.3;
+            const startY = h * state.capY - (lines.length * lh)/2 + lh/2;
 
-            lines.forEach((lineObj, lineIdx) => {
-                const y = startY + lineIdx * lineHeight;
-
-                if (state.captionTheme === 'broadcast') {
-                    const padX = fontSize * 0.5;
-                    const boxW = lineObj.width + padX * 2;
-                    const boxH = fontSize * 1.35;
-                    ctx.fillStyle = 'rgba(12, 13, 16, 0.85)';
+            lines.forEach((line, li) => {
+                const y = startY + li * lh;
+                if (state.capStyle === 'box') {
+                    ctx.fillStyle = 'rgba(9,9,11,0.85)';
                     ctx.beginPath();
-                    ctx.roundRect(w / 2 - boxW / 2, y - boxH / 2, boxW, boxH, 10);
+                    ctx.roundRect(w/2 - line.width/2 - fs*0.45, y - fs*0.65, line.width + fs*0.9, fs*1.3, 10);
                     ctx.fill();
                 }
-
-                let cursorX = w / 2 - lineObj.width / 2;
+                let x = w/2 - line.width/2;
                 ctx.textAlign = 'left';
-
-                lineObj.items.forEach((item) => {
-                    const isCurrentWord = item.globalIdx === activeWordIdx;
-
-                    if (state.captionTheme === 'karaoke') {
-                        ctx.lineWidth = Math.max(7, fontSize * 0.16);
-                        ctx.lineJoin = 'round';
-                        ctx.strokeStyle = '#000000';
-                        ctx.strokeText(item.word, cursorX, y);
-                        ctx.fillStyle = isCurrentWord ? '#FACC15' : '#FFFFFF';
-                        ctx.fillText(item.word, cursorX, y);
-                    } else if (state.captionTheme === 'broadcast') {
-                        ctx.fillStyle = isCurrentWord ? '#60A5FA' : '#F9FAFB';
-                        ctx.fillText(item.word, cursorX, y);
+                line.items.forEach(item => {
+                    if (state.capStyle === 'karaoke') {
+                        ctx.lineWidth = Math.max(6, fs * 0.16);
+                        ctx.strokeStyle = '#000';
+                        ctx.strokeText(item.word, x, y);
+                        ctx.fillStyle = item.idx === activeIdx ? '#FACC15' : '#FFF';
+                        ctx.fillText(item.word, x, y);
+                    } else if (state.capStyle === 'box') {
+                        ctx.fillStyle = item.idx === activeIdx ? '#60A5FA' : '#FFF';
+                        ctx.fillText(item.word, x, y);
                     } else {
-                        ctx.lineWidth = Math.max(6, fontSize * 0.14);
-                        ctx.lineJoin = 'round';
-                        ctx.strokeStyle = '#000000';
-                        ctx.strokeText(item.word, cursorX, y);
-                        ctx.fillStyle = '#FFFFFF';
-                        ctx.fillText(item.word, cursorX, y);
+                        ctx.lineWidth = Math.max(6, fs * 0.14);
+                        ctx.strokeStyle = '#000';
+                        ctx.strokeText(item.word, x, y);
+                        ctx.fillStyle = '#FFF';
+                        ctx.fillText(item.word, x, y);
                     }
-
-                    cursorX += item.width + spaceW;
+                    x += item.ww + spaceW;
                 });
             });
-
             ctx.restore();
         }
 
-        function mainLoop() {
-            if (state.hasMedia && !state.isExporting) {
-                if (state.isPlaying && videoEl.currentTime >= state.outPoint) {
-                    if (state.tapSyncActive) {
-                        toggleTapSyncSession();
-                    } else {
-                        videoEl.currentTime = state.inPoint;
-                    }
+        function tick() {
+            if (state.hasVideo && !state.isExporting) {
+                if (state.isPlaying && video.currentTime >= state.outPt) {
+                    video.currentTime = state.inPt;
                 }
-                const t = videoEl.currentTime;
-                compositeFrameAtTime(t);
-
-                document.getElementById('monitorTimecode').innerText = formatTime(t);
-                const scrubber = document.getElementById('masterScrubber');
-                if (scrubber) scrubber.value = Math.round((t / Math.max(0.1, state.duration)) * 1000);
+                const t = video.currentTime;
+                drawFrame(t);
+                document.getElementById('curTimeLabel').innerText = fmt(t);
+                document.getElementById('scrubber').value = Math.round((t / state.duration) * 1000);
             }
-            requestAnimationFrame(mainLoop);
+            requestAnimationFrame(tick);
         }
 
-        // --- MASTER 1080p H.264 + AAC MP4 EXPORT ---
-        async function startMasterExport() {
-            if (!state.hasMedia) {
-                notify("No Media", "Import a video file first before exporting.");
-                return;
-            }
+        // --- DETERMINISTIC HARDWARE MP4 EXPORTER ---
+        async function exportMP4() {
+            if (!state.hasVideo) return toast("Open a video first");
             if (state.isExporting) return;
-
             if (typeof VideoEncoder === 'undefined' || typeof Mp4Muxer === 'undefined') {
-                notify("Browser Unsupported", "WebCodecs MP4 encoding is unavailable in this browser.");
-                return;
-            }
-
-            if (state.tapSyncActive) {
-                toggleTapSyncSession();
+                return toast("Browser does not support WebCodecs MP4 export");
             }
 
             state.isExporting = true;
-            state.cancelExportFlag = false;
+            state.abortFlag = false;
 
-            const canvas = document.getElementById('programCanvas');
-            const exportDuration = Math.max(1, state.outPoint - state.inPoint);
+            const dur = Math.max(0.5, state.outPt - state.inPt);
             const fps = 30;
-            const totalFrames = Math.round(exportDuration * fps);
-            const frameDurationMicros = Math.round(1_000_000 / fps);
-            const bitrate = state.quality === '1080p' ? 8_000_000 : 4_500_000;
+            const totalFrames = Math.round(dur * fps);
+            const frameMicros = Math.round(1_000_000 / fps);
+            const bitrate = state.res === '1080p' ? 8_000_000 : 4_500_000;
 
-            initAudioGraph();
-            videoEl.muted = false;
-            videoEl.currentTime = state.inPoint;
-            await videoEl.play().catch(() => {});
+            ensureAudio();
+            video.muted = false;
+            video.currentTime = state.inPt;
+            await video.play().catch(() => {});
             state.isPlaying = true;
-            updatePlayButton();
+            syncPlayIcon();
 
-            const modal = document.getElementById('renderModal');
-            const bar = document.getElementById('renderBar');
-            const pctLabel = document.getElementById('renderPctLabel');
-            const timeLabel = document.getElementById('renderTimeLabel');
-            document.getElementById('renderSpecsLabel').innerText =
-                `${canvas.width}×${canvas.height} • ${fps}fps • ${state.quality === '1080p' ? '8.0' : '4.5'} Mbps`;
-            document.getElementById('renderRangeLabel').innerText =
-                `Range: ${formatTime(state.inPoint)} → ${formatTime(state.outPoint)}`;
-            bar.style.width = '0%';
-            pctLabel.innerText = '0%';
+            const modal = document.getElementById('exportModal');
+            const bar = document.getElementById('exportBar');
+            const pctEl = document.getElementById('exportPct');
+            const framesEl = document.getElementById('exportFrames');
+            const timeEl = document.getElementById('exportTime');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
 
-            let audioProcessor = null;
-            let audioEncoder = null;
-            let silentGain = null;
+            let aProc, aEnc, sGain;
 
             try {
-                const canEncodeAudio = typeof AudioEncoder !== 'undefined' && audioCtx;
-                const sampleRate = audioCtx ? audioCtx.sampleRate : 48000;
-                const channels = 2;
+                const canAudio = typeof AudioEncoder !== 'undefined' && audioCtx;
+                const sr = audioCtx ? audioCtx.sampleRate : 48000;
 
-                const muxerConfig = {
+                const muxer = new Mp4Muxer.Muxer({
                     target: new Mp4Muxer.ArrayBufferTarget(),
-                    video: {
-                        codec: 'avc',
-                        width: canvas.width,
-                        height: canvas.height
-                    },
+                    video: { codec: 'avc', width: canvas.width, height: canvas.height },
+                    audio: canAudio ? { codec: 'aac', sampleRate: sr, numberOfChannels: 2 } : undefined,
                     fastStart: 'in-memory'
-                };
-
-                if (canEncodeAudio) {
-                    muxerConfig.audio = {
-                        codec: 'aac',
-                        sampleRate: sampleRate,
-                        numberOfChannels: channels
-                    };
-                }
-
-                const muxer = new Mp4Muxer.Muxer(muxerConfig);
-
-                const videoEncoder = new VideoEncoder({
-                    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-                    error: (e) => console.error('VideoEncoder:', e)
                 });
 
-                videoEncoder.configure({
-                    codec: state.quality === '1080p' ? 'avc1.64002a' : 'avc1.4d001f',
+                const vEnc = new VideoEncoder({
+                    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+                    error: (e) => console.error(e)
+                });
+
+                vEnc.configure({
+                    codec: state.res === '1080p' ? 'avc1.64002a' : 'avc1.4d001f',
                     width: canvas.width,
                     height: canvas.height,
-                    bitrate: bitrate,
+                    bitrate,
                     framerate: fps
                 });
 
-                let audioSamplesEncoded = 0;
-                if (canEncodeAudio) {
-                    audioEncoder = new AudioEncoder({
+                let aOffset = 0;
+                if (canAudio) {
+                    aEnc = new AudioEncoder({
                         output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-                        error: (e) => console.error('AudioEncoder:', e)
+                        error: (e) => console.error(e)
                     });
+                    aEnc.configure({ codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 2, bitrate: 192_000 });
 
-                    audioEncoder.configure({
-                        codec: 'mp4a.40.2',
-                        sampleRate: sampleRate,
-                        numberOfChannels: channels,
-                        bitrate: 192_000
-                    });
+                    aProc = audioCtx.createScriptProcessor(4096, 2, 2);
+                    sGain = audioCtx.createGain();
+                    sGain.gain.value = 0;
 
-                    audioProcessor = audioCtx.createScriptProcessor(4096, channels, channels);
-                    silentGain = audioCtx.createGain();
-                    silentGain.gain.value = 0;
-
-                    audioProcessor.onaudioprocess = (ev) => {
-                        if (!state.isExporting || state.cancelExportFlag || !audioEncoder || audioEncoder.state !== 'configured') return;
+                    aProc.onaudioprocess = (ev) => {
+                        if (!state.isExporting || state.abortFlag || !aEnc || aEnc.state !== 'configured') return;
                         const buf = ev.inputBuffer;
                         const frames = buf.length;
-                        const planar = new Float32Array(frames * channels);
-                        for (let ch = 0; ch < channels; ch++) {
-                            planar.set(buf.getChannelData(Math.min(ch, buf.numberOfChannels - 1)), ch * frames);
-                        }
-                        const ts = Math.round((audioSamplesEncoded / sampleRate) * 1_000_000);
-                        audioSamplesEncoded += frames;
-
-                        const aData = new AudioData({
-                            format: 'f32-planar',
-                            sampleRate: sampleRate,
-                            numberOfFrames: frames,
-                            numberOfChannels: channels,
-                            timestamp: ts,
-                            data: planar
+                        const planar = new Float32Array(frames * 2);
+                        planar.set(buf.getChannelData(0), 0);
+                        planar.set(buf.getChannelData(Math.min(1, buf.numberOfChannels - 1)), frames);
+                        const ad = new AudioData({
+                            format: 'f32-planar', sampleRate: sr, numberOfFrames: frames,
+                            numberOfChannels: 2, timestamp: Math.round((aOffset / sr) * 1_000_000), data: planar
                         });
-                        audioEncoder.encode(aData);
-                        aData.close();
+                        aOffset += frames;
+                        aEnc.encode(ad);
+                        ad.close();
                     };
-
-                    sourceNode.connect(audioProcessor);
-                    audioProcessor.connect(silentGain);
-                    silentGain.connect(audioCtx.destination);
+                    srcNode.connect(aProc);
+                    aProc.connect(sGain);
+                    sGain.connect(audioCtx.destination);
                 }
 
                 const t0 = performance.now();
-
                 for (let f = 0; f < totalFrames; f++) {
-                    if (state.cancelExportFlag) break;
-
+                    if (state.abortFlag) break;
                     const targetMs = (f / fps) * 1000;
-                    const elapsedMs = performance.now() - t0;
-                    if (targetMs > elapsedMs) {
-                        await new Promise(r => setTimeout(r, targetMs - elapsedMs));
-                    }
+                    const diff = targetMs - (performance.now() - t0);
+                    if (diff > 0) await new Promise(r => setTimeout(r, diff));
 
-                    const clipTime = state.inPoint + (f / fps);
-                    compositeFrameAtTime(clipTime);
+                    const clipT = state.inPt + (f / fps);
+                    drawFrame(clipT);
 
-                    const frame = new VideoFrame(canvas, {
-                        timestamp: f * frameDurationMicros,
-                        duration: frameDurationMicros
-                    });
-                    videoEncoder.encode(frame, { keyFrame: f % 60 === 0 });
-                    frame.close();
+                    const vf = new VideoFrame(canvas, { timestamp: f * frameMicros, duration: frameMicros });
+                    vEnc.encode(vf, { keyFrame: f % 60 === 0 });
+                    vf.close();
 
-                    if (f % 6 === 0) {
+                    if (f % 5 === 0) {
                         const pct = Math.min(100, Math.round((f / totalFrames) * 100));
                         bar.style.width = `${pct}%`;
-                        pctLabel.innerText = `${pct}%`;
-                        timeLabel.innerText = `${formatTime(f / fps)} / ${formatTime(exportDuration)}`;
+                        pctEl.innerText = `${pct}%`;
+                        framesEl.innerText = `Frame ${f} / ${totalFrames}`;
+                        timeEl.innerText = `${fmt(f / fps)} / ${fmt(dur)}`;
                     }
                 }
 
-                if (audioProcessor) {
-                    sourceNode.disconnect(audioProcessor);
-                    audioProcessor.disconnect();
-                }
-                if (silentGain) silentGain.disconnect();
+                if (aProc) { srcNode.disconnect(aProc); aProc.disconnect(); }
+                if (sGain) sGain.disconnect();
 
-                await videoEncoder.flush();
-                videoEncoder.close();
+                await vEnc.flush(); vEnc.close();
+                if (aEnc) { await aEnc.flush(); aEnc.close(); }
 
-                if (audioEncoder) {
-                    await audioEncoder.flush();
-                    audioEncoder.close();
-                }
-
-                if (!state.cancelExportFlag) {
+                if (!state.abortFlag) {
                     muxer.finalize();
                     const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
                     const url = URL.createObjectURL(blob);
-                    const base = state.fileName.replace(/\.[^/.]+$/, '').replace(/[^a-z0-9]/gi, '_');
-                    const outName = `${base}_${state.quality}_edited.mp4`;
-
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = outName;
+                    a.download = `CutFrame_${state.res}_${Math.round(dur)}s.mp4`;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
                     setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-                    notify("Export Complete", `Saved ${outName}`);
+                    toast("Export complete — saved to Downloads!");
                 }
             } catch (err) {
                 console.error(err);
-                notify("Render Error", "Switch to 720p if your device GPU hit a memory limit.");
+                toast("Render failed — try 720p mode");
             } finally {
                 state.isExporting = false;
-                videoEl.pause();
+                video.pause();
                 state.isPlaying = false;
-                updatePlayButton();
+                syncPlayIcon();
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
         }
 
-        function cancelExport() {
-            state.cancelExportFlag = true;
-            notify("Render Aborted", "Export cancelled");
-        }
+        function abortExport() { state.abortFlag = true; }
 
-        function formatTime(sec) {
-            const s = Math.max(0, sec);
-            const mins = Math.floor(s / 60);
-            const secs = Math.floor(s % 60);
-            const tenths = Math.floor((s % 1) * 10);
-            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
-        }
-
-        let toastTimer;
-        function notify(title, msg) {
-            const el = document.getElementById('toast');
-            document.getElementById('toastTitle').innerText = title;
-            document.getElementById('toastMessage').innerText = msg;
-            el.classList.remove('translate-y-20', 'opacity-0');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.add('translate-y-20', 'opacity-0'), 3200);
+        function fmt(s) {
+            const m = Math.floor(s / 60);
+            const sec = Math.floor(s % 60);
+            const d = Math.floor((s % 1) * 10);
+            return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}.${d}`;
         }
 
         window.onload = () => {
             lucide.createIcons();
-            setupCanvasResolution();
-            requestAnimationFrame(mainLoop);
+            updateCanvasDims();
+            requestAnimationFrame(tick);
         };
     </script>
 </body>
