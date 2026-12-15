@@ -1,16 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ClipPulse Studio — HD Video Clipper</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>ClipPulse — Editorial HD Video Studio</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
@@ -19,12 +18,13 @@
                         mono: ['JetBrains Mono', 'monospace'],
                     },
                     colors: {
-                        canvasBg: '#09090B',
-                        surface: '#111114',
-                        surfaceHover: '#18181C',
-                        borderSubtle: '#27272A',
-                        accent: '#6366F1',
-                        accentHover: '#4F46E5',
+                        paper: '#F7F7F5',
+                        card: '#FFFFFF',
+                        ink: '#111827',
+                        muted: '#6B7280',
+                        line: '#E5E7EB',
+                        brand: '#2563EB',
+                        brandDark: '#1D4ED8',
                     }
                 }
             }
@@ -32,243 +32,264 @@
     </script>
     <style>
         body {
-            background-color: #09090B;
-            color: #FAFAFA;
+            background-color: #F7F7F5;
+            color: #111827;
             font-family: 'Inter', sans-serif;
             -webkit-font-smoothing: antialiased;
         }
-        .card {
-            background-color: #111114;
-            border: 1px solid #27272A;
+        .studio-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
         }
         input[type="range"] {
-            accent-color: #6366F1;
+            accent-color: #2563EB;
         }
-        /* Clean minimalist scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #09090B; }
-        ::-webkit-scrollbar-thumb { background: #27272A; border-radius: 9999px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-accent selection:text-white">
+<body class="min-h-screen flex flex-col pb-20 lg:pb-6 selection:bg-brand selection:text-white">
 
-    <!-- Hidden Video Source Element -->
+    <!-- Hidden Video Element -->
     <video id="hiddenSourceVideo" class="hidden" playsinline crossorigin="anonymous"></video>
 
-    <!-- Minimalist Toast -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
-        <div class="bg-[#18181C] border border-[#27272A] px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3">
-            <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <div>
-                <p id="toastTitle" class="text-xs font-semibold text-white"></p>
-                <p id="toastMessage" class="text-xs text-zinc-400"></p>
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 transform -translate-y-24 opacity-0 transition-all duration-200 pointer-events-none w-[92%] max-w-sm">
+        <div class="bg-ink text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <div class="min-w-0">
+                <p id="toastTitle" class="text-xs font-semibold truncate"></p>
+                <p id="toastMessage" class="text-[11px] text-gray-300 truncate"></p>
             </div>
         </div>
     </div>
 
-    <!-- HD Export Progress Modal -->
-    <div id="renderModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="card max-w-sm w-full rounded-2xl p-6 flex flex-col gap-4 shadow-2xl">
+    <!-- Clean Export Progress Sheet -->
+    <div id="renderModal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 flex flex-col gap-4 shadow-2xl border border-line">
             <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center">
-                        <i data-lucide="film" class="w-4 h-4 animate-pulse"></i>
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-50 text-brand flex items-center justify-center">
+                        <i data-lucide="film" class="w-5 h-5 animate-pulse"></i>
                     </div>
                     <div>
-                        <h3 class="text-sm font-semibold text-white">Exporting 1080p HD MP4</h3>
-                        <p id="renderResolutionLabel" class="text-[11px] font-mono text-zinc-400">1080×1920 • 8 Mbps H.264 + AAC</p>
+                        <h3 class="font-display font-bold text-base text-ink">Rendering HD MP4</h3>
+                        <p id="renderResolutionLabel" class="text-xs font-mono text-muted">1080×1920 • H.264 + AAC Audio</p>
                     </div>
                 </div>
+                <span id="renderPercentText" class="font-mono text-sm font-bold text-brand">0%</span>
             </div>
 
-            <div class="w-full bg-zinc-900 h-2 rounded-full overflow-hidden">
-                <div id="renderProgressBar" class="bg-accent h-full w-0 transition-all duration-150"></div>
+            <div class="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                <div id="renderProgressBar" class="bg-brand h-full w-0 transition-all duration-150 rounded-full"></div>
             </div>
 
-            <div class="flex justify-between text-xs font-mono text-zinc-400">
+            <div class="flex justify-between text-xs font-mono text-muted">
+                <span id="renderClipName" class="truncate max-w-[200px]">Clip 1</span>
                 <span id="renderTimeProgress">00:00 / 01:00</span>
-                <span id="renderPercentText" class="text-white font-semibold">0%</span>
             </div>
 
-            <p class="text-[11px] text-zinc-500 leading-relaxed">Keep this tab open until complete. Audio and dynamic captions are muxed in real time.</p>
+            <p class="text-xs text-muted bg-gray-50 p-3 rounded-xl border border-gray-100">
+                Keep your screen awake until rendering completes. Audio and dynamic captions are burned in automatically.
+            </p>
 
-            <button onclick="cancelRender()" class="w-full py-2 rounded-lg bg-zinc-900 hover:bg-red-500/15 text-zinc-300 hover:text-red-400 border border-zinc-800 text-xs font-medium transition">
+            <button onclick="cancelRender()" class="w-full py-2.5 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-red-600 text-xs font-semibold transition">
                 Cancel Export
             </button>
         </div>
     </div>
 
-    <!-- Minimalist Top Navigation -->
-    <header class="border-b border-[#27272A] bg-[#09090B]/90 backdrop-blur-md sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+    <!-- Crisp Top App Bar -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-line sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-white font-display font-extrabold text-xs">
+                <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center font-display font-extrabold text-xs tracking-tight">
                     CP
                 </div>
-                <span class="font-display font-bold text-base tracking-tight text-white">ClipPulse</span>
-                <span class="text-[11px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md">1080p HD</span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-display font-bold text-base text-ink tracking-tight">ClipPulse</span>
+                        <span class="text-[10px] font-mono font-semibold text-brand bg-blue-50 px-2 py-0.5 rounded-full">STUDIO</span>
+                    </div>
+                </div>
             </div>
 
             <div class="flex items-center gap-2">
-                <span id="headerStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800 px-2.5 py-1 rounded-md">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Sample Stream
+                <span id="headerStatusBadge" class="hidden md:inline-flex items-center gap-1.5 text-xs text-muted bg-gray-100 px-3 py-1.5 rounded-full">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    Demo Stream
                 </span>
-                <label class="cursor-pointer bg-accent hover:bg-accentHover text-white text-xs font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
-                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                    <span>Upload Video</span>
+
+                <label class="cursor-pointer bg-ink hover:bg-gray-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs">
+                    <i data-lucide="folder-up" class="w-3.5 h-3.5"></i>
+                    <span>Import Video</span>
                     <input type="file" id="videoUploadInput" accept="video/*" class="hidden" onchange="handleFileUpload(event)">
                 </label>
             </div>
         </div>
     </header>
 
-    <!-- Clean 3-Panel Studio Layout -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-        <!-- LEFT PANEL: Format, Quality & Source Controls (3 cols) -->
-        <aside class="lg:col-span-3 flex flex-col gap-4">
+        <!-- LEFT COLUMN: Video Stage + Script Editor (7 cols on desktop) -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
 
-            <!-- Source Selector -->
-            <div class="card rounded-xl p-4 flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-zinc-200">Source Media</span>
-                    <span id="uploadedFileName" class="text-[11px] font-mono text-zinc-500 truncate max-w-[130px]">Built-in Demo</span>
-                </div>
+            <!-- Video Preview Card -->
+            <div class="studio-card rounded-2xl overflow-hidden flex flex-col">
+                <!-- Top Metadata Bar -->
+                <div class="px-4 py-2.5 border-b border-line flex items-center justify-between gap-2 bg-gray-50/70">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="resolutionPill" class="text-[11px] font-mono font-semibold text-ink bg-white border border-line px-2 py-0.5 rounded-md">1080×1920</span>
+                        <span id="previewTitle" class="text-xs font-semibold text-ink truncate">Why 99% of AI Wrappers Will Die</span>
+                    </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="loadSampleVideo(0);" id="sampleBtn-0" class="py-2 px-2.5 rounded-lg border border-accent bg-accent/10 text-left transition">
-                        <p class="text-xs font-medium text-white truncate">Tech Podcast</p>
-                        <p class="text-[10px] text-zinc-400">AI & Startups</p>
-                    </button>
-                    <button onclick="loadSampleVideo(1);" id="sampleBtn-1" class="py-2 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-900 text-left transition">
-                        <p class="text-xs font-medium text-zinc-300 truncate">Tokyo Vlog</p>
-                        <p class="text-[10px] text-zinc-500">Street Food</p>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Output Format & HD Quality -->
-            <div class="card rounded-xl p-4 flex flex-col gap-4">
-                <div>
-                    <label class="block text-xs font-semibold text-zinc-200 mb-2">Clip Duration</label>
-                    <div class="grid grid-cols-4 gap-1.5">
-                        <button onclick="setClipLength(15);" id="dur-15" class="py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition">15s</button>
-                        <button onclick="setClipLength(30);" id="dur-30" class="py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition">30s</button>
-                        <button onclick="setClipLength(60);" id="dur-60" class="py-1.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition">60s</button>
-                        <button onclick="setClipLength(90);" id="dur-90" class="py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition">90s</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="togglePreviewMute();" id="mutePreviewBtn" title="Toggle Audio Preview" class="p-1.5 rounded-lg bg-white hover:bg-gray-100 border border-line text-ink transition">
+                            <i data-lucide="volume-x" class="w-4 h-4"></i>
+                        </button>
+                        <select id="captionStyleSelect" onchange="updateCaptionStyle();" class="bg-white border border-line rounded-lg px-2.5 py-1 text-xs font-medium text-ink outline-none focus:border-brand">
+                            <option value="pop">Yellow Bold</option>
+                            <option value="clean">Dark Pill</option>
+                            <option value="neon">Electric Blue</option>
+                            <option value="off">No Captions</option>
+                        </select>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-zinc-200 mb-2">Aspect Ratio (Full HD)</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button onclick="setAspectRatio('9:16');" id="ratio-9-16" class="p-2 rounded-lg border border-accent bg-accent/15 text-left transition">
-                            <p class="text-xs font-medium text-white">9:16 Vertical</p>
-                            <p class="text-[10px] font-mono text-zinc-400">1080×1920</p>
-                        </button>
-                        <button onclick="setAspectRatio('1:1');" id="ratio-1-1" class="p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition">
-                            <p class="text-xs font-medium text-zinc-300">1:1 Square</p>
-                            <p class="text-[10px] font-mono text-zinc-500">1080×1080</p>
-                        </button>
-                        <button onclick="setAspectRatio('4:5');" id="ratio-4-5" class="p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition">
-                            <p class="text-xs font-medium text-zinc-300">4:5 Portrait</p>
-                            <p class="text-[10px] font-mono text-zinc-500">1080×1350</p>
-                        </button>
-                        <button onclick="setAspectRatio('16:9');" id="ratio-16-9" class="p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition">
-                            <p class="text-xs font-medium text-zinc-300">16:9 Wide</p>
-                            <p class="text-[10px] font-mono text-zinc-500">1920×1080</p>
-                        </button>
-                    </div>
+                <!-- Canvas Stage -->
+                <div class="relative w-full bg-[#111318] flex items-center justify-center p-3" style="min-height: 360px;">
+                    <canvas id="studioCanvas" class="max-h-[380px] w-auto object-contain rounded-lg shadow-xl"></canvas>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-zinc-200 mb-2">Export Quality</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        <button onclick="setQualityPreset('1080p');" id="qual-1080p" class="py-1.5 px-2.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition">
-                            1080p HD (8M)
-                        </button>
-                        <button onclick="setQualityPreset('720p');" id="qual-720p" class="py-1.5 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 transition">
-                            720p Fast (4M)
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- CENTER PANEL: HD Canvas Preview & Dynamic Script Editor (5 cols) -->
-        <section class="lg:col-span-5 flex flex-col gap-4">
-
-            <!-- Preview Toolbar -->
-            <div class="card rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span id="resolutionPill" class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">1080×1920</span>
-                    <span id="previewTitle" class="text-xs font-medium text-zinc-300 truncate">Why 99% of AI Wrappers Will Die</span>
-                </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button onclick="togglePreviewMute();" id="mutePreviewBtn" title="Mute / Unmute Preview" class="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition">
-                        <i data-lucide="volume-x" class="w-3.5 h-3.5"></i>
+                <!-- Transport & Scrubber -->
+                <div class="px-4 py-3 bg-white border-t border-line flex items-center gap-3">
+                    <button onclick="togglePlayPause();" id="playPauseIcon" class="w-9 h-9 rounded-xl bg-brand hover:bg-brandDark text-white flex items-center justify-center transition shrink-0">
+                        <i data-lucide="pause" class="w-4 h-4"></i>
                     </button>
-                    <select id="captionStyleSelect" onchange="updateCaptionStyle();" class="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-zinc-200 outline-none focus:border-accent">
-                        <option value="pop">Bold Yellow Pop</option>
-                        <option value="clean">Clean Subtitle Box</option>
-                        <option value="neon">Cyan Glow</option>
-                        <option value="off">Captions Off</option>
-                    </select>
+                    <input id="timelineScrubber" type="range" min="0" max="100" value="0" oninput="scrubTime(this.value);" class="flex-1 h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <span id="timecode" class="text-xs font-mono font-medium text-muted shrink-0">00:00 / 01:00</span>
                 </div>
             </div>
 
-            <!-- HD Video Canvas Stage -->
-            <div class="relative w-full rounded-xl bg-black border border-[#27272A] overflow-hidden flex items-center justify-center" style="min-height: 400px;">
-                <canvas id="studioCanvas" class="max-h-[420px] w-auto object-contain"></canvas>
-            </div>
-
-            <!-- Playback Scrubber -->
-            <div class="card rounded-xl px-3.5 py-2.5 flex items-center gap-3">
-                <button onclick="togglePlayPause();" id="playPauseIcon" class="w-8 h-8 rounded-lg bg-accent hover:bg-accentHover flex items-center justify-center text-white transition shrink-0">
-                    <i data-lucide="pause" class="w-3.5 h-3.5"></i>
-                </button>
-                <input id="timelineScrubber" type="range" min="0" max="100" value="0" oninput="scrubTime(this.value);" class="flex-1 h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer">
-                <span id="timecode" class="text-[11px] font-mono text-zinc-400 shrink-0">00:00 / 01:00</span>
-            </div>
-
-            <!-- Dynamic Video Script / Captions Editor -->
-            <div class="card rounded-xl p-3.5 flex flex-col gap-2.5">
+            <!-- Caption Script Card -->
+            <div class="studio-card rounded-2xl p-4 flex flex-col gap-3">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5">
-                        <i data-lucide="subtitles" class="w-3.5 h-3.5 text-accent"></i>
-                        <span class="text-xs font-semibold text-white">Clip Caption Script</span>
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-blue-50 text-brand flex items-center justify-center">
+                            <i data-lucide="captions" class="w-3.5 h-3.5"></i>
+                        </span>
+                        <div>
+                            <h2 class="text-xs font-bold text-ink">Caption Script</h2>
+                            <p class="text-[11px] text-muted">One phrase per line — synced evenly across clip</p>
+                        </div>
                     </div>
+
                     <div class="flex items-center gap-1.5">
-                        <button onclick="toggleLiveSpeechTranscribe();" id="liveTranscribeBtn" class="text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 px-2.5 py-1 rounded-md transition flex items-center gap-1">
-                            <i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i>
-                            <span>Auto-Listen</span>
+                        <button onclick="toggleLiveSpeechTranscribe();" id="liveTranscribeBtn" class="text-xs font-medium bg-gray-100 hover:bg-gray-200 text-ink px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <i data-lucide="mic" class="w-3.5 h-3.5 text-brand"></i>
+                            <span>Listen</span>
                         </button>
-                        <button onclick="regenerateScriptFromTitle();" class="text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 px-2.5 py-1 rounded-md transition">
-                            Auto-Generate
+                        <button onclick="regenerateScriptFromTitle();" class="text-xs font-medium bg-gray-100 hover:bg-gray-200 text-ink px-2.5 py-1.5 rounded-lg transition">
+                            Refresh Lines
                         </button>
                     </div>
                 </div>
-                <textarea id="clipScriptInput" rows="3" oninput="onScriptManualEdit()" placeholder="Enter caption lines (one phrase per line — automatically timed across the full clip duration)..." class="w-full bg-zinc-950 border border-zinc-800 focus:border-accent rounded-lg p-2.5 text-xs font-mono text-zinc-200 outline-none resize-none leading-relaxed"></textarea>
-                <div class="flex items-center justify-between text-[10px] font-mono text-zinc-500">
-                    <span id="captionTimingHint">Each line displays evenly across the clip timeline</span>
-                    <span id="lineCountBadge">0 lines</span>
+
+                <textarea id="clipScriptInput" rows="3" oninput="onScriptManualEdit()" placeholder="Type or paste caption lines here..." class="w-full bg-gray-50 border border-line focus:border-brand focus:bg-white rounded-xl p-3 text-xs font-mono text-ink outline-none resize-none leading-relaxed transition"></textarea>
+
+                <div class="flex items-center justify-between text-[11px] text-muted">
+                    <span>Auto-wraps long lines cleanly inside frame</span>
+                    <span id="lineCountBadge" class="font-mono font-medium text-ink">0 lines</span>
                 </div>
             </div>
-        </section>
+        </div>
 
-        <!-- RIGHT PANEL: Generated Clips & One-Tap HD Export (4 cols) -->
-        <section class="lg:col-span-4 flex flex-col gap-3">
-            <div class="flex items-center justify-between px-0.5">
-                <span class="text-xs font-semibold text-zinc-200">Generated Clips</span>
-                <span class="text-[11px] font-mono text-zinc-500">Tap clip to edit script</span>
+        <!-- RIGHT COLUMN: Quick Settings & Clip Deck (5 cols on desktop) -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+
+            <!-- Compact Format & Quality Controls -->
+            <div class="studio-card rounded-2xl p-4 flex flex-col gap-4">
+                <!-- Source Presets -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-ink">Source Stream</span>
+                        <span id="uploadedFileName" class="text-[11px] font-mono text-muted truncate max-w-[160px]">Demo Footage</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="loadSampleVideo(0);" id="sampleBtn-0" class="py-2 px-3 rounded-xl border-2 border-brand bg-blue-50/50 text-left transition">
+                            <p class="text-xs font-semibold text-ink">Tech Podcast</p>
+                            <p class="text-[10px] text-muted">AI & Startups</p>
+                        </button>
+                        <button onclick="loadSampleVideo(1);" id="sampleBtn-1" class="py-2 px-3 rounded-xl border border-line bg-gray-50 hover:bg-gray-100 text-left transition">
+                            <p class="text-xs font-semibold text-gray-700">Tokyo Street Food</p>
+                            <p class="text-[10px] text-muted">4K Culinary Vlog</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Duration Pills -->
+                <div>
+                    <span class="block text-xs font-bold text-ink mb-2">Clip Length</span>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="setClipLength(15);" id="dur-15" class="py-2 rounded-xl border border-line bg-gray-50 text-xs font-mono font-medium text-muted hover:text-ink transition">15s</button>
+                        <button onclick="setClipLength(30);" id="dur-30" class="py-2 rounded-xl border border-line bg-gray-50 text-xs font-mono font-medium text-muted hover:text-ink transition">30s</button>
+                        <button onclick="setClipLength(60);" id="dur-60" class="py-2 rounded-xl border-2 border-brand bg-blue-50/60 text-xs font-mono font-bold text-brand transition">60s</button>
+                        <button onclick="setClipLength(90);" id="dur-90" class="py-2 rounded-xl border border-line bg-gray-50 text-xs font-mono font-medium text-muted hover:text-ink transition">90s</button>
+                    </div>
+                </div>
+
+                <!-- Aspect Ratio & Quality -->
+                <div class="grid grid-cols-2 gap-3 pt-1 border-t border-line">
+                    <div>
+                        <span class="block text-xs font-bold text-ink mb-1.5">Frame Ratio</span>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="setAspectRatio('9:16');" id="ratio-9-16" class="py-1.5 px-2 rounded-lg border-2 border-brand bg-blue-50/60 text-xs font-mono font-bold text-brand">9:16</button>
+                            <button onclick="setAspectRatio('1:1');" id="ratio-1-1" class="py-1.5 px-2 rounded-lg border border-line bg-gray-50 text-xs font-mono text-muted">1:1</button>
+                            <button onclick="setAspectRatio('4:5');" id="ratio-4-5" class="py-1.5 px-2 rounded-lg border border-line bg-gray-50 text-xs font-mono text-muted">4:5</button>
+                            <button onclick="setAspectRatio('16:9');" id="ratio-16-9" class="py-1.5 px-2 rounded-lg border border-line bg-gray-50 text-xs font-mono text-muted">16:9</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-xs font-bold text-ink mb-1.5">Resolution</span>
+                        <div class="flex flex-col gap-1.5">
+                            <button onclick="setQualityPreset('1080p');" id="qual-1080p" class="py-1.5 px-2.5 rounded-lg border-2 border-brand bg-blue-50/60 text-xs font-mono font-bold text-brand text-left">
+                                1080p Full HD
+                            </button>
+                            <button onclick="setQualityPreset('720p');" id="qual-720p" class="py-1.5 px-2.5 rounded-lg border border-line bg-gray-50 text-xs font-mono text-muted text-left">
+                                720p Standard
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div id="clipsContainer" class="flex flex-col gap-2.5"></div>
-        </section>
+            <!-- Generated Shorts List -->
+            <div class="flex flex-col gap-2.5">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-muted">Generated Clips (4)</h2>
+                    <span class="text-[11px] font-mono text-brand">MP4 + AAC Audio</span>
+                </div>
 
+                <div id="clipsContainer" class="flex flex-col gap-2.5"></div>
+            </div>
+
+        </div>
     </main>
+
+    <!-- Mobile Sticky Bottom Quick-Export Bar -->
+    <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line px-4 py-2.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+            <p id="mobileBarClipTitle" class="text-xs font-bold text-ink truncate">Clip 1 • 60s</p>
+            <p id="mobileBarMeta" class="text-[10px] font-mono text-muted">1080×1920 • H.264 MP4</p>
+        </div>
+        <button onclick="exportNativeMP4(appState.activeClipIndex);" class="bg-brand hover:bg-brandDark text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-1.5 shrink-0">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Export HD MP4</span>
+        </button>
+    </div>
 
     <script>
         const appState = {
@@ -287,7 +308,6 @@
             isListeningSpeech: false
         };
 
-        // Each clip has its own distinct multi-line script so captions evolve throughout the entire clip
         const sampleVideos = [
             {
                 title: "Tech Founders Podcast Ep. 42",
@@ -415,7 +435,6 @@
 
         const hiddenVideo = document.getElementById('hiddenSourceVideo');
 
-        // Web Audio routing for real audio capture
         let sharedAudioCtx = null;
         let mediaElementSource = null;
         let previewGainNode = null;
@@ -443,13 +462,12 @@
             const btn = document.getElementById('mutePreviewBtn');
             if (btn) {
                 btn.innerHTML = appState.isPreviewMuted
-                    ? '<i data-lucide="volume-x" class="w-3.5 h-3.5"></i>'
-                    : '<i data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-400"></i>';
+                    ? '<i data-lucide="volume-x" class="w-4 h-4"></i>'
+                    : '<i data-lucide="volume-2" class="w-4 h-4 text-brand"></i>';
                 lucide.createIcons();
             }
         }
 
-        // Generate unique script lines based on uploaded video filename/topic so uploaded videos never reuse demo captions
         function buildDynamicScriptForUploadedVideo(baseName, clipNumber, totalClips) {
             const cleanTopic = baseName
                 .replace(/[_-]+/g, ' ')
@@ -518,14 +536,13 @@
                 sample.clips.forEach((c, idx) => {
                     c.start = Math.min(idx * step, maxStart);
                     c.title = `${cleanName} — Clip ${idx + 1}`;
-                    // Generate fresh script specific to this uploaded video and clip number
                     c.script = buildDynamicScriptForUploadedVideo(cleanName, idx + 1, sample.clips.length);
                 });
 
                 document.getElementById('uploadedFileName').innerText = file.name;
                 const badge = document.getElementById('headerStatusBadge');
                 if (badge) {
-                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${file.name}`;
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${file.name}`;
                 }
 
                 hiddenVideo.currentTime = 0;
@@ -535,16 +552,15 @@
                 updatePlayButtonUI();
                 syncScriptEditorFromActiveClip();
                 updateUI();
-                openToast("HD Video Loaded", "Custom script generated — edit lines anytime below preview");
+                openToast("Video Imported", "Custom caption script generated for each clip");
             };
         }
 
-        // Optional live speech-to-text transcription from microphone/speaker audio
         let recognitionInstance = null;
         function toggleLiveSpeechTranscribe() {
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRec) {
-                openToast("Not Supported", "Speech recognition unavailable in this browser; edit script manually.");
+                openToast("Unavailable", "Speech recognition unsupported; type script directly.");
                 return;
             }
 
@@ -553,7 +569,7 @@
             if (appState.isListeningSpeech && recognitionInstance) {
                 appState.isListeningSpeech = false;
                 recognitionInstance.stop();
-                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i><span>Auto-Listen</span>`;
+                btn.innerHTML = `<i data-lucide="mic" class="w-3.5 h-3.5 text-brand"></i><span>Listen</span>`;
                 lucide.createIcons();
                 return;
             }
@@ -580,17 +596,16 @@
 
             recognitionInstance.onerror = () => {
                 appState.isListeningSpeech = false;
-                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i><span>Auto-Listen</span>`;
+                btn.innerHTML = `<i data-lucide="mic" class="w-3.5 h-3.5 text-brand"></i><span>Listen</span>`;
                 lucide.createIcons();
             };
 
             appState.isListeningSpeech = true;
-            // Unmute preview so mic can hear audio if playing on speaker
             if (appState.isPreviewMuted) togglePreviewMute();
             recognitionInstance.start();
-            btn.innerHTML = `<i data-lucide="radio" class="w-3 h-3 text-red-400 animate-pulse"></i><span>Listening...</span>`;
+            btn.innerHTML = `<i data-lucide="radio" class="w-3.5 h-3.5 text-red-500 animate-pulse"></i><span>Listening...</span>`;
             lucide.createIcons();
-            openToast("Auto-Listen Active", "Transcribing spoken audio into clip captions...");
+            openToast("Listening to Audio", "Spoken lines will appear in the script box");
         }
 
         function regenerateScriptFromTitle() {
@@ -598,7 +613,7 @@
             const clip = sample.clips[appState.activeClipIndex];
             clip.script = buildDynamicScriptForUploadedVideo(sample.title, appState.activeClipIndex + 1, sample.clips.length);
             syncScriptEditorFromActiveClip();
-            openToast("Script Updated", `Generated fresh caption lines for Clip ${appState.activeClipIndex + 1}`);
+            openToast("Refreshed", `Updated caption lines for Clip ${appState.activeClipIndex + 1}`);
         }
 
         function syncScriptEditorFromActiveClip() {
@@ -634,15 +649,15 @@
                 const btn = document.getElementById(`sampleBtn-${i}`);
                 if (btn) {
                     btn.className = i === index
-                        ? 'py-2 px-2.5 rounded-lg border border-accent bg-accent/10 text-left transition'
-                        : 'py-2 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-900 text-left transition';
+                        ? 'py-2 px-3 rounded-xl border-2 border-brand bg-blue-50/50 text-left transition'
+                        : 'py-2 px-3 rounded-xl border border-line bg-gray-50 hover:bg-gray-100 text-left transition';
                 }
             });
 
-            document.getElementById('uploadedFileName').innerText = 'Built-in Demo';
+            document.getElementById('uploadedFileName').innerText = 'Demo Footage';
             const badge = document.getElementById('headerStatusBadge');
             if (badge) {
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Sample Stream`;
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Demo Stream`;
             }
 
             syncScriptEditorFromActiveClip();
@@ -655,8 +670,8 @@
                 const btn = document.getElementById(`dur-${sec}`);
                 if (btn) {
                     btn.className = sec === seconds
-                        ? 'py-1.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition'
-                        : 'py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition';
+                        ? 'py-2 rounded-xl border-2 border-brand bg-blue-50/60 text-xs font-mono font-bold text-brand transition'
+                        : 'py-2 rounded-xl border border-line bg-gray-50 text-xs font-mono font-medium text-muted hover:text-ink transition';
                 }
             });
 
@@ -667,6 +682,7 @@
                 c.start = Math.min(idx * step, maxStart);
             });
 
+            updateMobileBar();
             renderClipCards();
         }
 
@@ -676,11 +692,12 @@
                 const btn = document.getElementById(`ratio-${r.replace(':', '-')}`);
                 if (btn) {
                     btn.className = r === ratio
-                        ? 'p-2 rounded-lg border border-accent bg-accent/15 text-left transition'
-                        : 'p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition';
+                        ? 'py-1.5 px-2 rounded-lg border-2 border-brand bg-blue-50/60 text-xs font-mono font-bold text-brand'
+                        : 'py-1.5 px-2 rounded-lg border border-line bg-gray-50 text-xs font-mono text-muted';
                 }
             });
             setupCanvasDimensions();
+            updateMobileBar();
             renderClipCards();
         }
 
@@ -690,11 +707,12 @@
                 const btn = document.getElementById(`qual-${p}`);
                 if (btn) {
                     btn.className = p === preset
-                        ? 'py-1.5 px-2.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition'
-                        : 'py-1.5 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 transition';
+                        ? 'py-1.5 px-2.5 rounded-lg border-2 border-brand bg-blue-50/60 text-xs font-mono font-bold text-brand text-left'
+                        : 'py-1.5 px-2.5 rounded-lg border border-line bg-gray-50 text-xs font-mono text-muted text-left';
                 }
             });
             setupCanvasDimensions();
+            updateMobileBar();
         }
 
         function updateCaptionStyle() {
@@ -718,6 +736,7 @@
             appState.isPlaying = true;
             updatePlayButtonUI();
             syncScriptEditorFromActiveClip();
+            updateMobileBar();
             renderClipCards();
         }
 
@@ -734,8 +753,8 @@
             const icon = document.getElementById('playPauseIcon');
             if (icon) {
                 icon.innerHTML = appState.isPlaying
-                    ? '<i data-lucide="pause" class="w-3.5 h-3.5"></i>'
-                    : '<i data-lucide="play" class="w-3.5 h-3.5"></i>';
+                    ? '<i data-lucide="pause" class="w-4 h-4"></i>'
+                    : '<i data-lucide="play" class="w-4 h-4"></i>';
                 lucide.createIcons();
             }
         }
@@ -783,6 +802,14 @@
             if (pill) pill.innerText = `${canvas.width}×${canvas.height}`;
         }
 
+        function updateMobileBar() {
+            const canvas = document.getElementById('studioCanvas');
+            const titleEl = document.getElementById('mobileBarClipTitle');
+            const metaEl = document.getElementById('mobileBarMeta');
+            if (titleEl) titleEl.innerText = `Clip ${appState.activeClipIndex + 1} • ${appState.targetDuration}s`;
+            if (metaEl && canvas) metaEl.innerText = `${canvas.width}×${canvas.height} • H.264 MP4`;
+        }
+
         function renderClipCards() {
             const container = document.getElementById('clipsContainer');
             const sample = sampleVideos[appState.selectedSampleIndex];
@@ -791,25 +818,25 @@
             sample.clips.forEach((clip, idx) => {
                 const isSelected = idx === appState.activeClipIndex;
                 const borderClass = isSelected
-                    ? 'border-accent bg-[#16161D]'
-                    : 'border-[#27272A] hover:border-zinc-700 bg-[#111114]';
+                    ? 'border-2 border-brand bg-blue-50/20'
+                    : 'border border-line hover:border-gray-300 bg-white';
 
                 const card = document.createElement('div');
-                card.className = `rounded-xl p-3.5 border ${borderClass} flex flex-col gap-2.5 cursor-pointer transition`;
+                card.className = `rounded-2xl p-3.5 ${borderClass} shadow-2xs flex flex-col gap-2 cursor-pointer transition`;
                 card.onclick = () => selectClip(idx);
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">${clip.score}% Viral</span>
-                        <span class="text-[11px] font-mono text-zinc-500">${formatSecs(clip.start)} – ${formatSecs(clip.start + appState.targetDuration)}</span>
+                        <span class="text-[11px] font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">${clip.score}% Match</span>
+                        <span class="text-[11px] font-mono text-muted">${formatSecs(clip.start)} – ${formatSecs(clip.start + appState.targetDuration)}</span>
                     </div>
-                    <p class="text-xs font-semibold text-white leading-snug">${clip.title}</p>
-                    <p class="text-[11px] font-mono text-zinc-400 truncate">"${clip.script[0] || ''}"</p>
-                    <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80">
-                        <span class="text-[10px] font-mono text-zinc-500">${appState.aspectRatio} • ${appState.targetDuration}s • ${appState.qualityPreset}</span>
-                        <button onclick="event.stopPropagation(); exportNativeMP4(${idx});" class="text-xs font-medium bg-accent hover:bg-accentHover text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <p class="text-xs font-bold text-ink leading-snug">${clip.title}</p>
+                    <p class="text-[11px] font-mono text-muted truncate">"${clip.script[0] || ''}"</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-gray-100">
+                        <span class="text-[11px] font-mono text-muted">${appState.aspectRatio} • ${appState.targetDuration}s</span>
+                        <button onclick="event.stopPropagation(); exportNativeMP4(${idx});" class="text-xs font-semibold bg-ink hover:bg-gray-800 text-white px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
                             <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                            <span>Export HD</span>
+                            <span>Download MP4</span>
                         </button>
                     </div>
                 `;
@@ -823,10 +850,10 @@
             const clip = sample.clips[appState.activeClipIndex];
             document.getElementById('previewTitle').innerText = clip ? clip.title : sample.title;
             setupCanvasDimensions();
+            updateMobileBar();
             renderClipCards();
         }
 
-        // --- HIGH-DEFINITION CANVAS RENDERER WITH RELATIVE TIMELINE CAPTIONS ---
         function drawCurrentFrame(now, dt, forcedClipElapsedSec = null) {
             const canvas = document.getElementById('studioCanvas');
             const ctx = canvas.getContext('2d');
@@ -838,7 +865,7 @@
             const w = canvas.width;
             const h = canvas.height;
 
-            ctx.fillStyle = '#09090B';
+            ctx.fillStyle = '#111318';
             ctx.fillRect(0, 0, w, h);
 
             let currentTimeSec = 0;
@@ -878,8 +905,8 @@
                     : appState.simulatedTicker;
 
                 const grad = ctx.createLinearGradient(0, 0, w, h);
-                grad.addColorStop(0, '#111118');
-                grad.addColorStop(1, '#1E1B4B');
+                grad.addColorStop(0, '#0F172A');
+                grad.addColorStop(1, '#1E293B');
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, w, h);
 
@@ -894,10 +921,10 @@
 
                 ctx.beginPath();
                 ctx.arc(cx, cy - h * 0.05, Math.min(w, h) * 0.21, 0, Math.PI * 2);
-                ctx.fillStyle = '#312E81';
+                ctx.fillStyle = '#1D4ED8';
                 ctx.fill();
 
-                ctx.fillStyle = '#1E1B4B';
+                ctx.fillStyle = '#1E3A8A';
                 ctx.fillRect(cx - w * 0.26, cy + h * 0.12, w * 0.52, h * 0.38);
 
                 ctx.beginPath();
@@ -906,13 +933,12 @@
                 ctx.fill();
 
                 const boxSize = Math.min(w, h) * 0.32;
-                ctx.strokeStyle = '#10B981';
+                ctx.strokeStyle = '#34D399';
                 ctx.lineWidth = Math.max(4, w * 0.005);
                 ctx.strokeRect(cx - boxSize / 2, cy - boxSize * 0.65, boxSize, boxSize * 1.1);
                 ctx.restore();
             }
 
-            // Compute elapsed time strictly relative to the active clip so every line in the script advances across the clip!
             let clipElapsedSec = forcedClipElapsedSec !== null
                 ? forcedClipElapsedSec
                 : (currentTimeSec - activeClip.start);
@@ -921,7 +947,6 @@
                 clipElapsedSec = Math.abs(clipElapsedSec) % appState.targetDuration;
             }
 
-            // Map clipElapsedSec proportionally across all script lines (with automatic word-wrapping)
             const lines = activeClip.script && activeClip.script.length > 0 ? activeClip.script : [];
             if (lines.length > 0 && appState.captionStyle !== 'off') {
                 const progressRatio = Math.min(0.9999, clipElapsedSec / Math.max(1, appState.targetDuration));
@@ -930,7 +955,6 @@
                 drawWrappedCaption(ctx, activeLine, w, h);
             }
 
-            // Update Scrubber UI
             const scr = document.getElementById('timelineScrubber');
             const tc = document.getElementById('timecode');
             if (scr) scr.value = Math.min(100, (clipElapsedSec / appState.targetDuration) * 100);
@@ -947,7 +971,6 @@
             requestAnimationFrame(renderLoop);
         }
 
-        // Multi-line wrapped HD caption renderer
         function drawWrappedCaption(ctx, text, w, h) {
             if (!text) return;
             ctx.save();
@@ -956,7 +979,6 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
-            // Wrap text cleanly so long phrases never clip off the edges of 9:16 video
             const maxLineWidth = w * 0.84;
             const words = text.split(' ');
             const wrappedLines = [];
@@ -985,7 +1007,7 @@
                     const padX = fontSize * 0.55;
                     const boxW = metrics.width + padX * 2;
                     const boxH = fontSize * 1.35;
-                    ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
+                    ctx.fillStyle = 'rgba(17, 24, 39, 0.85)';
                     ctx.beginPath();
                     ctx.roundRect(w / 2 - boxW / 2, y - boxH / 2, boxW, boxH, 14);
                     ctx.fill();
@@ -993,14 +1015,13 @@
                     ctx.fillText(line, w / 2, y);
                 } else if (appState.captionStyle === 'neon') {
                     ctx.lineWidth = Math.max(6, fontSize * 0.14);
-                    ctx.strokeStyle = '#09090B';
+                    ctx.strokeStyle = '#0F172A';
                     ctx.strokeText(line, w / 2, y);
-                    ctx.shadowColor = '#38BDF8';
+                    ctx.shadowColor = '#3B82F6';
                     ctx.shadowBlur = 22;
-                    ctx.fillStyle = '#7DD3FC';
+                    ctx.fillStyle = '#93C5FD';
                     ctx.fillText(line, w / 2, y);
                 } else {
-                    // Bold Yellow Pop
                     ctx.lineWidth = Math.max(8, fontSize * 0.18);
                     ctx.lineJoin = 'round';
                     ctx.strokeStyle = '#000000';
@@ -1013,12 +1034,11 @@
             ctx.restore();
         }
 
-        // --- 1080p HD H.264 + AAC AUDIO MP4 EXPORTER ---
         async function exportNativeMP4(clipIndex) {
             if (appState.isRendering) return;
 
             if (typeof VideoEncoder === 'undefined' || typeof Mp4Muxer === 'undefined') {
-                openToast("Unavailable", "Native MP4 encoding is not supported in this browser.");
+                openToast("Unavailable", "Native MP4 encoding is unsupported in this browser.");
                 return;
             }
 
@@ -1047,11 +1067,11 @@
             appState.isPlaying = true;
             updatePlayButtonUI();
 
-            // Show Progress Modal
             const modal = document.getElementById('renderModal');
             const bar = document.getElementById('renderProgressBar');
             const pctText = document.getElementById('renderPercentText');
             const timeText = document.getElementById('renderTimeProgress');
+            document.getElementById('renderClipName').innerText = clip.title;
             document.getElementById('renderResolutionLabel').innerText =
                 `${canvas.width}×${canvas.height} • ${appState.qualityPreset === '1080p' ? '8 Mbps' : '4.5 Mbps'} H.264 + AAC`;
             bar.style.width = '0%';
@@ -1094,7 +1114,6 @@
                     error: (e) => console.error('VideoEncoder error:', e)
                 });
 
-                // H.264 High Profile Level 4.2 supports full 1080p 30fps/60fps
                 const codecString = appState.qualityPreset === '1080p' ? 'avc1.64002a' : 'avc1.4d001f';
 
                 videoEncoder.configure({
@@ -1167,7 +1186,6 @@
                         await new Promise(r => setTimeout(r, targetElapsedMs - actualElapsedMs));
                     }
 
-                    // Draw exact frame synced to clip elapsed time so every script line appears in order
                     const clipElapsedSec = frameIdx / fps;
                     drawCurrentFrame(performance.now(), 1 / fps, clipElapsedSec);
 
@@ -1219,11 +1237,11 @@
                     document.body.removeChild(a);
                     setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-                    openToast("1080p HD Exported", `Saved ${fileName} to your Gallery`);
+                    openToast("Export Complete", `Saved ${fileName} to Gallery`);
                 }
             } catch (err) {
                 console.error(err);
-                openToast("Export Failed", "Try switching to 720p Fast mode if your GPU hit a memory limit.");
+                openToast("Export Failed", "Try 720p Standard if your device ran low on memory.");
             } finally {
                 appState.isRendering = false;
                 modal.classList.add('hidden');
@@ -1233,7 +1251,7 @@
 
         function cancelRender() {
             appState.cancelRequested = true;
-            openToast("Export Cancelled", "Stopped rendering");
+            openToast("Cancelled", "Stopped video export");
         }
 
         let toastTimeout;
@@ -1242,10 +1260,10 @@
             document.getElementById('toastTitle').textContent = title;
             document.getElementById('toastMessage').textContent = message;
 
-            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.remove('-translate-y-24', 'opacity-0');
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.add('-translate-y-24', 'opacity-0');
             }, 3500);
         }
 
