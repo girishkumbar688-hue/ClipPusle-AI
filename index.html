@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-    <title>CutFrame Pro — Precision Browser Video & Caption NLE</title>
+    <title>CutFrame Studio — Precision Video, SRT & Tap-Sync NLE</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -25,9 +25,6 @@
                         nleBorder: '#252932',
                         nleAccent: '#3B82F6',
                         nleAccentHover: '#2563EB',
-                        nleTrackVideo: '#1D4ED8',
-                        nleTrackAudio: '#059669',
-                        nleTrackText: '#D97706',
                     }
                 }
             }
@@ -61,7 +58,7 @@
     <!-- Hidden Video Element for Local Media Decoding -->
     <video id="sourceVideoEl" class="hidden" playsinline crossorigin="anonymous"></video>
 
-    <!-- Non-Intrusive Status Banner / Toast -->
+    <!-- Non-Intrusive Toast Notification -->
     <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
         <div class="bg-[#181B22] border border-[#2F3542] px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2.5">
             <span class="w-2 h-2 rounded-full bg-nleAccent"></span>
@@ -137,54 +134,82 @@
     <!-- Main NLE Multi-Pane Workspace -->
     <main class="flex-1 max-w-[1600px] w-full mx-auto p-2.5 sm:p-3.5 flex flex-col gap-3">
 
-        <!-- TOP WORKSPACE ROW: Media/Script Bin (Left) | Program Monitor (Center) | Inspector (Right) -->
+        <!-- TOP WORKSPACE ROW -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
 
-            <!-- LEFT PANE (4 cols): Script & Caption Generator Panel -->
+            <!-- LEFT PANE (4 cols): Script, .SRT Import & Tap-to-Sync Engine -->
             <section class="lg:col-span-4 nle-panel rounded-lg flex flex-col overflow-hidden">
                 <div class="bg-nleHeader px-3 py-2 border-b border-nleBorder flex items-center justify-between">
                     <div class="flex items-center gap-1.5">
-                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-400"></i>
-                        <span class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Script & Captions</span>
+                        <i data-lucide="captions" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Script & .SRT Sync</span>
                     </div>
-                    <span id="cueCounterBadge" class="text-[11px] font-mono text-gray-400">0 cues</span>
+                    <div class="flex items-center gap-2">
+                        <label class="cursor-pointer text-[11px] font-mono bg-[#222630] hover:bg-[#2C313D] text-amber-300 border border-nleBorder px-2 py-0.5 rounded flex items-center gap-1 transition">
+                            <i data-lucide="file-up" class="w-3 h-3"></i>
+                            <span>Import .SRT</span>
+                            <input type="file" id="srtFileInput" accept=".srt,.vtt,.txt" class="hidden" onchange="handleSrtFileUpload(event)">
+                        </label>
+                        <span id="cueCounterBadge" class="text-[11px] font-mono text-gray-400">0 cues</span>
+                    </div>
                 </div>
 
-                <!-- Script Input & Generator Controls -->
+                <!-- Script Input & Timing Controls -->
                 <div class="p-3 flex flex-col gap-2.5 border-b border-nleBorder">
                     <div class="flex items-center justify-between gap-1.5">
-                        <span class="text-[11px] text-gray-400">Paste voiceover script or dialogue:</span>
-                        <button onclick="toggleSpeechCapture()" id="speechBtn" class="text-[11px] font-mono bg-[#1C2029] hover:bg-[#252A36] text-gray-200 border border-nleBorder px-2 py-1 rounded flex items-center gap-1 transition">
-                            <i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i>
-                            <span>Transcribe Audio</span>
+                        <span class="text-[11px] text-gray-400">Paste script or .SRT timestamps:</span>
+                        <button onclick="exportSrtFile()" title="Download .SRT file" class="text-[11px] font-mono text-gray-300 hover:text-white underline">
+                            Save .SRT
                         </button>
                     </div>
 
-                    <textarea id="rawScriptBox" rows="3" placeholder="Paste your full video script here. Click 'Sync Script to Timeline' to automatically split into timed caption cues across your In/Out range..." class="w-full nle-subpanel rounded-md p-2.5 text-xs text-gray-200 placeholder-gray-600 outline-none focus:border-nleAccent resize-none leading-relaxed"></textarea>
+                    <textarea id="rawScriptBox" rows="3" placeholder="Paste plain script lines OR raw .SRT blocks (00:00:01,000 --> 00:00:03,500)..." class="w-full nle-subpanel rounded-md p-2.5 text-xs font-mono text-gray-200 placeholder-gray-600 outline-none focus:border-nleAccent resize-none leading-relaxed"></textarea>
 
+                    <!-- Auto-Split vs Tap-to-Sync Action Row -->
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-[10px] font-mono text-gray-400 mb-1">WORDS PER CAPTION</label>
-                            <select id="wordsPerCueSelect" onchange="generateTimedCuesFromScript()" class="w-full nle-subpanel rounded px-2 py-1.5 text-xs font-mono text-gray-200 outline-none focus:border-nleAccent">
-                                <option value="3">3 words (Fast)</option>
-                                <option value="5" selected>5 words (Balanced)</option>
-                                <option value="8">8 words (Subtitle)</option>
+                            <label class="block text-[10px] font-mono text-gray-400 mb-1">SPLIT MODE</label>
+                            <select id="wordsPerCueSelect" onchange="processScriptInput()" class="w-full nle-subpanel rounded px-2 py-1.5 text-xs font-mono text-gray-200 outline-none focus:border-nleAccent">
+                                <option value="auto">Auto-Detect (.SRT / Lines)</option>
+                                <option value="3">3 words per cue</option>
+                                <option value="5">5 words per cue</option>
+                                <option value="8">8 words per cue</option>
                                 <option value="line">By Line Break</option>
                             </select>
                         </div>
                         <div class="flex items-end">
-                            <button onclick="generateTimedCuesFromScript()" class="w-full py-1.5 px-3 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
-                                <span>Sync Script</span>
+                            <button onclick="processScriptInput()" class="w-full py-1.5 px-3 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-gray-200 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="list-plus" class="w-3.5 h-3.5 text-amber-400"></i>
+                                <span>Load Cues</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Tap-to-Sync Bar -->
+                    <div class="pt-2 border-t border-nleBorder flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-mono uppercase text-emerald-400 font-semibold">Tap-to-Sync Live Timing</span>
+                            <span id="tapSyncStatusText" class="text-[10px] font-mono text-gray-400">Idle</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="toggleTapSyncSession()" id="tapSyncToggleBtn" class="py-1.5 px-2.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                                <span>Start Tap-Sync</span>
+                            </button>
+
+                            <button onclick="stampNextTapCue()" id="stampCueBtn" disabled class="py-1.5 px-2.5 rounded bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="hand" class="w-3.5 h-3.5"></i>
+                                <span>Stamp Next Line</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Timestamped Cue List (Editable per-cue) -->
-                <div class="flex-1 p-2.5 overflow-y-auto max-h-[250px] flex flex-col gap-1.5" id="cueListContainer">
+                <!-- Timestamped Cue List (Editable Start/End & Text) -->
+                <div class="flex-1 p-2.5 overflow-y-auto max-h-[240px] flex flex-col gap-1.5" id="cueListContainer">
                     <div class="text-center py-8 text-xs text-gray-500 font-mono">
-                        Import a video and paste your script above to generate timed captions.
+                        Import an .SRT file or paste script lines above to build timed cues.
                     </div>
                 </div>
             </section>
@@ -203,13 +228,13 @@
                 <div class="relative flex-1 bg-[#08090B] flex items-center justify-center p-2.5" style="min-height: 360px;">
                     <canvas id="programCanvas" class="max-h-[380px] w-auto object-contain border border-[#1E222B] shadow-2xl"></canvas>
 
-                    <!-- Empty State Overlay if no video imported -->
+                    <!-- Empty State Overlay -->
                     <div id="emptyMonitorOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0B0E]/90 p-6 text-center">
                         <div class="w-12 h-12 rounded-xl bg-[#181B22] border border-nleBorder flex items-center justify-center text-nleAccent mb-3">
                             <i data-lucide="film" class="w-6 h-6"></i>
                         </div>
                         <p class="text-sm font-semibold text-white mb-1">No Source Media Loaded</p>
-                        <p class="text-xs text-gray-400 max-w-xs mb-4">Import an MP4, MOV, or WebM file from your device to edit, trim, caption, and export in 1080p HD.</p>
+                        <p class="text-xs text-gray-400 max-w-xs mb-4">Import an MP4, MOV, or WebM file from your device to edit, sync captions, and export in 1080p HD.</p>
                         <label class="cursor-pointer bg-nleAccent hover:bg-nleAccentHover text-white text-xs font-semibold px-4 py-2 rounded-md transition flex items-center gap-1.5">
                             <i data-lucide="folder-plus" class="w-4 h-4"></i>
                             <span>Select Video File</span>
@@ -233,10 +258,10 @@
                     </div>
 
                     <div class="flex items-center gap-1.5">
-                        <button onclick="markInPoint()" class="px-2 py-1 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-[11px] font-mono text-gray-200 transition" title="Set Clip Start">
+                        <button onclick="markInPoint()" class="px-2 py-1 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-[11px] font-mono text-gray-200 transition">
                             [ Set In
                         </button>
-                        <button onclick="markOutPoint()" class="px-2 py-1 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-[11px] font-mono text-gray-200 transition" title="Set Clip End">
+                        <button onclick="markOutPoint()" class="px-2 py-1 rounded bg-[#222630] hover:bg-[#2C313D] border border-nleBorder text-[11px] font-mono text-gray-200 transition">
                             Set Out ]
                         </button>
                     </div>
@@ -247,7 +272,7 @@
                 </div>
             </section>
 
-            <!-- RIGHT PANE (3 cols): Inspector (Transform, Output & Caption Style) -->
+            <!-- RIGHT PANE (3 cols): Inspector (Fit/Fill Framing, Aspect Ratio, Caption Style) -->
             <section class="lg:col-span-3 nle-panel rounded-lg flex flex-col overflow-hidden">
                 <div class="bg-nleHeader px-3 py-2 border-b border-nleBorder flex items-center gap-1.5">
                     <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-nleAccent"></i>
@@ -266,22 +291,35 @@
                         </div>
                     </div>
 
-                    <!-- Transform: Scale & Horizontal Pan -->
+                    <!-- Framing Mode: Fit with Blur BG vs Fill Crop -->
                     <div class="pt-3 border-t border-nleBorder flex flex-col gap-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-mono text-gray-400 uppercase">Video Transform</span>
-                            <button onclick="resetTransform()" class="text-[10px] font-mono text-nleAccent hover:underline">Reset</button>
+                        <label class="block text-[11px] font-mono text-gray-400 uppercase">Scaling & Framing Mode</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="setFramingMode('fit-blur')" id="fm-fit-blur" class="py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white">
+                                Fit + Blur BG
+                            </button>
+                            <button onclick="setFramingMode('fill-crop')" id="fm-fill-crop" class="py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400">
+                                Fill (Crop)
+                            </button>
+                        </div>
+
+                        <div id="blurAmountControl">
+                            <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
+                                <span>Background Blur</span>
+                                <span id="blurValLabel">28px</span>
+                            </div>
+                            <input type="range" id="blurSlider" min="8" max="60" value="28" oninput="updateTransform()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
                         </div>
 
                         <div>
                             <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
-                                <span>Zoom Scale</span>
+                                <span>Foreground Scale</span>
                                 <span id="zoomValLabel">100%</span>
                             </div>
-                            <input type="range" id="zoomSlider" min="100" max="200" value="100" oninput="updateTransform()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
+                            <input type="range" id="zoomSlider" min="80" max="200" value="100" oninput="updateTransform()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
                         </div>
 
-                        <div>
+                        <div id="panXControl" class="hidden">
                             <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
                                 <span>Horizontal Pan (X)</span>
                                 <span id="panXValLabel">0%</span>
@@ -304,9 +342,9 @@
                         <div>
                             <div class="flex justify-between text-[11px] font-mono text-gray-300 mb-1">
                                 <span>Vertical Position (Y)</span>
-                                <span id="capYValLabel">78%</span>
+                                <span id="capYValLabel">82%</span>
                             </div>
-                            <input type="range" id="capYSlider" min="15" max="90" value="78" oninput="updateCaptionSettings()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
+                            <input type="range" id="capYSlider" min="15" max="92" value="82" oninput="updateCaptionSettings()" class="w-full h-1.5 bg-[#0C0D10] rounded cursor-pointer">
                         </div>
                     </div>
 
@@ -344,12 +382,10 @@
 
             <!-- Interactive Multi-Track Scrubber Area -->
             <div class="p-3 bg-[#0D0F13] flex flex-col gap-2 select-none">
-                <!-- Scrubber Ruler -->
                 <div class="relative flex items-center">
                     <input type="range" id="masterScrubber" min="0" max="1000" value="0" oninput="onScrubTimeline(this.value)" class="w-full h-2 bg-[#1D212B] rounded-lg appearance-none cursor-pointer">
                 </div>
 
-                <!-- Visual Track Lanes -->
                 <div class="flex flex-col gap-1.5 mt-1">
                     <!-- T1: Captions Track -->
                     <div class="flex items-center gap-2">
@@ -393,15 +429,18 @@
             isPlaying: false,
             isMuted: false,
             aspectRatio: '9:16',
+            framingMode: 'fit-blur', // 'fit-blur' | 'fill-crop'
+            blurPx: 28,
             quality: '1080p',
             zoom: 1.0,
             panX: 0,
             captionTheme: 'karaoke',
-            captionY: 0.78,
-            cues: [], // Array of { id, start, end, text }
+            captionY: 0.82,
+            cues: [], // { id, start, end, text }
             isExporting: false,
             cancelExportFlag: false,
-            isTranscribing: false
+            tapSyncActive: false,
+            tapSyncIndex: 0
         };
 
         const videoEl = document.getElementById('sourceVideoEl');
@@ -462,9 +501,10 @@
                 updateTimelineUI();
                 setupCanvasResolution();
 
-                // Re-sync existing script if user already pasted text before importing video
-                if (document.getElementById('rawScriptBox').value.trim().length > 0) {
-                    generateTimedCuesFromScript();
+                if (document.getElementById('rawScriptBox').value.trim().length > 0 && state.cues.length === 0) {
+                    processScriptInput();
+                } else {
+                    renderTimelineTextBlocks();
                 }
 
                 videoEl.currentTime = 0;
@@ -524,7 +564,6 @@
             if (!state.hasMedia) return;
             state.inPoint = Math.min(videoEl.currentTime, state.outPoint - 1);
             updateTimelineUI();
-            if (state.cues.length > 0) generateTimedCuesFromScript();
             notify("In Point Set", formatTime(state.inPoint));
         }
 
@@ -532,7 +571,6 @@
             if (!state.hasMedia) return;
             state.outPoint = Math.max(videoEl.currentTime, state.inPoint + 1);
             updateTimelineUI();
-            if (state.cues.length > 0) generateTimedCuesFromScript();
             notify("Out Point Set", formatTime(state.outPoint));
         }
 
@@ -545,7 +583,6 @@
                 state.outPoint = Math.min(state.duration, state.inPoint + sec);
             }
             updateTimelineUI();
-            if (state.cues.length > 0) generateTimedCuesFromScript();
         }
 
         function jumpToInPoint() {
@@ -575,8 +612,59 @@
             document.getElementById('exportDurDisplay').innerText = formatTime(state.outPoint - state.inPoint);
         }
 
-        // --- SCRIPT-TO-TIMED-CAPTION GENERATOR ---
-        function generateTimedCuesFromScript() {
+        // --- .SRT PARSER & SCRIPT PROCESSOR ---
+        function parseSrtTimestampToSeconds(tsString) {
+            // Supports 00:01:12,450 or 00:01:12.450 or 01:12.450
+            const clean = tsString.trim().replace(',', '.');
+            const parts = clean.split(':');
+            if (parts.length === 3) {
+                return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+            } else if (parts.length === 2) {
+                return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+            }
+            return parseFloat(clean) || 0;
+        }
+
+        function tryParseSrtBlocks(rawText) {
+            // Match standard SRT blocks: optional index, start --> end, and 1+ text lines
+            const blockRegex = /(?:^\d+\s*\r?\n)?(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})[^\r\n]*\r?\n([\s\S]*?)(?=\r?\n\r?\n|\r?\n\d+\s*\r?\n\d{1,2}:\d{2}|$)/gm;
+            const parsed = [];
+            let match;
+            while ((match = blockRegex.exec(rawText)) !== null) {
+                const startSec = parseSrtTimestampToSeconds(match[1]);
+                const endSec = parseSrtTimestampToSeconds(match[2]);
+                const cleanText = match[3]
+                    .replace(/<[^>]+>/g, '') // Strip HTML tags like <i>
+                    .replace(/\r?\n/g, ' ')
+                    .trim();
+                if (cleanText && endSec > startSec) {
+                    parsed.push({
+                        id: parsed.length + 1,
+                        start: startSec,
+                        end: endSec,
+                        text: cleanText
+                    });
+                }
+            }
+            return parsed;
+        }
+
+        function handleSrtFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const content = e.target.result;
+                document.getElementById('rawScriptBox').value = content;
+                document.getElementById('wordsPerCueSelect').value = 'auto';
+                processScriptInput();
+                notify(".SRT Imported", `Loaded ${state.cues.length} timestamped captions from ${file.name}`);
+            };
+            reader.readAsText(file);
+        }
+
+        function processScriptInput() {
             const rawText = document.getElementById('rawScriptBox').value.trim();
             if (!rawText) {
                 state.cues = [];
@@ -586,20 +674,39 @@
             }
 
             const mode = document.getElementById('wordsPerCueSelect').value;
-            let phrases = [];
 
-            if (mode === 'line') {
+            // 1. Check if raw text contains valid .SRT timestamps
+            if (mode === 'auto' && rawText.includes('-->')) {
+                const srtCues = tryParseSrtBlocks(rawText);
+                if (srtCues.length > 0) {
+                    state.cues = srtCues;
+                    // Auto-adjust In/Out points if video is loaded and cues fall inside duration
+                    if (state.hasMedia) {
+                        const firstStart = Math.max(0, srtCues[0].start);
+                        const lastEnd = Math.min(state.duration, srtCues[srtCues.length - 1].end);
+                        if (lastEnd > firstStart) {
+                            state.inPoint = firstStart;
+                            state.outPoint = lastEnd;
+                            updateTimelineUI();
+                        }
+                    }
+                    renderCueEditorList();
+                    renderTimelineTextBlocks();
+                    notify(".SRT Parsed", `${srtCues.length} exact timestamp cues synced`);
+                    return;
+                }
+            }
+
+            // 2. Otherwise split plain script into clean phrases
+            let phrases = [];
+            if (mode === 'line' || mode === 'auto') {
                 phrases = rawText
-                    .split(/\n+/)
-                    .map(line => line.trim())
+                    .split(/\r?\n+/)
+                    .map(l => l.trim())
                     .filter(Boolean);
             } else {
                 const maxWords = parseInt(mode, 10) || 5;
-                // Split by sentence punctuation first so natural pauses stay intact
-                const sentences = rawText
-                    .replace(/\n+/g, ' ')
-                    .split(/(?<=[.!?])\s+/);
-
+                const sentences = rawText.replace(/\r?\n+/g, ' ').split(/(?<=[.!?])\s+/);
                 for (const sentence of sentences) {
                     const words = sentence.trim().split(/\s+/).filter(Boolean);
                     for (let i = 0; i < words.length; i += maxWords) {
@@ -612,7 +719,6 @@
             const endRange = state.hasMedia ? state.outPoint : Math.max(15, phrases.length * 2.5);
             const totalSpan = Math.max(1, endRange - startRange);
 
-            // Weight cue duration by character/word length so longer phrases stay on screen longer
             const weights = phrases.map(p => Math.max(4, p.length));
             const totalWeight = weights.reduce((a, b) => a + b, 0);
 
@@ -632,7 +738,120 @@
 
             renderCueEditorList();
             renderTimelineTextBlocks();
-            notify("Captions Synced", `Generated ${state.cues.length} timed cues across ${formatTime(totalSpan)}`);
+            notify("Cues Loaded", `${state.cues.length} lines ready — use Tap-Sync for exact pacing`);
+        }
+
+        // --- INTERACTIVE TAP-TO-SYNC TIMING ENGINE ---
+        function toggleTapSyncSession() {
+            if (!state.hasMedia) {
+                notify("Import Media First", "Load a video before running Tap-to-Sync.");
+                return;
+            }
+
+            if (state.cues.length === 0) {
+                processScriptInput();
+                if (state.cues.length === 0) {
+                    notify("No Script Lines", "Paste your script lines into the box first.");
+                    return;
+                }
+            }
+
+            const toggleBtn = document.getElementById('tapSyncToggleBtn');
+            const stampBtn = document.getElementById('stampCueBtn');
+            const statusText = document.getElementById('tapSyncStatusText');
+
+            if (state.tapSyncActive) {
+                // Finish Tap-Sync session
+                state.tapSyncActive = false;
+                videoEl.pause();
+                state.isPlaying = false;
+                updatePlayButton();
+                toggleBtn.innerHTML = `<i data-lucide="timer" class="w-3.5 h-3.5"></i><span>Start Tap-Sync</span>`;
+                stampBtn.disabled = true;
+                statusText.innerText = "Sync Saved";
+                lucide.createIcons();
+                renderCueEditorList();
+                renderTimelineTextBlocks();
+                notify("Tap-Sync Complete", "All cue timestamps locked to your taps");
+                return;
+            }
+
+            // Start Tap-Sync from In-Point
+            state.tapSyncActive = true;
+            state.tapSyncIndex = 0;
+
+            initAudioGraph();
+            if (state.isMuted) toggleMute();
+            videoEl.currentTime = state.inPoint;
+            state.cues[0].start = state.inPoint;
+            state.cues[0].end = Math.min(state.outPoint, state.inPoint + 3);
+
+            videoEl.play();
+            state.isPlaying = true;
+            updatePlayButton();
+
+            toggleBtn.innerHTML = `<i data-lucide="square" class="w-3.5 h-3.5 text-red-400"></i><span>Finish Sync</span>`;
+            stampBtn.disabled = false;
+            statusText.innerText = `Line 1 / ${state.cues.length}`;
+            lucide.createIcons();
+            renderCueEditorList();
+            notify("Tap-Sync Started", "Tap 'Stamp Next Line' each time the speaker starts the next line");
+        }
+
+        function stampNextTapCue() {
+            if (!state.tapSyncActive || !state.hasMedia) return;
+
+            const nowSec = videoEl.currentTime;
+            const currentIdx = state.tapSyncIndex;
+
+            // Close current cue at exact playhead moment
+            if (state.cues[currentIdx]) {
+                state.cues[currentIdx].end = Math.max(state.cues[currentIdx].start + 0.3, nowSec);
+            }
+
+            const nextIdx = currentIdx + 1;
+            if (nextIdx >= state.cues.length) {
+                // Reached end of script
+                toggleTapSyncSession();
+                return;
+            }
+
+            // Open next cue at exact playhead moment
+            state.tapSyncIndex = nextIdx;
+            state.cues[nextIdx].start = nowSec;
+            state.cues[nextIdx].end = Math.min(state.outPoint, nowSec + 4.0);
+
+            document.getElementById('tapSyncStatusText').innerText = `Line ${nextIdx + 1} / ${state.cues.length}`;
+            renderCueEditorList();
+            renderTimelineTextBlocks();
+        }
+
+        function exportSrtFile() {
+            if (state.cues.length === 0) {
+                notify("Nothing to Export", "Add or sync caption cues first.");
+                return;
+            }
+            const fmtSrt = (sec) => {
+                const h = Math.floor(sec / 3600);
+                const m = Math.floor((sec % 3600) / 60);
+                const s = Math.floor(sec % 60);
+                const ms = Math.round((sec - Math.floor(sec)) * 1000);
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+            };
+            const srtBody = state.cues
+                .map((c, i) => `${i + 1}\n${fmtSrt(c.start)} --> ${fmtSrt(c.end)}\n${c.text}\n`)
+                .join('\n');
+
+            const blob = new Blob([srtBody], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'captions_synced.srt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 3000);
+            notify(".SRT Saved", "Downloaded captions_synced.srt");
         }
 
         function renderCueEditorList() {
@@ -646,17 +865,36 @@
 
             container.innerHTML = '';
             state.cues.forEach((cue, idx) => {
+                const isTapTarget = state.tapSyncActive && idx === state.tapSyncIndex;
+                const highlightClass = isTapTarget
+                    ? 'border-emerald-500 bg-emerald-500/10'
+                    : 'border-[#252932] bg-[#0E1014] hover:border-gray-600';
+
                 const row = document.createElement('div');
-                row.className = 'nle-subpanel rounded p-2 flex flex-col gap-1 hover:border-gray-600 transition';
+                row.className = `rounded border p-2 flex flex-col gap-1 transition ${highlightClass}`;
                 row.innerHTML = `
                     <div class="flex items-center justify-between text-[10px] font-mono text-amber-400">
                         <span class="cursor-pointer hover:underline" onclick="seekToTime(${cue.start})">#${cue.id} • ${formatTime(cue.start)} → ${formatTime(cue.end)}</span>
-                        <button onclick="deleteCue(${idx})" class="text-gray-500 hover:text-red-400">×</button>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="nudgeCue(${idx}, -0.25)" title="Shift earlier (-0.25s)" class="text-gray-400 hover:text-white px-1">-0.25s</button>
+                            <button onclick="nudgeCue(${idx}, 0.25)" title="Shift later (+0.25s)" class="text-gray-400 hover:text-white px-1">+0.25s</button>
+                            <button onclick="deleteCue(${idx})" class="text-gray-500 hover:text-red-400 pl-1">×</button>
+                        </div>
                     </div>
                     <input type="text" value="${cue.text.replace(/"/g, '&quot;')}" oninput="editCueText(${idx}, this.value)" class="w-full bg-transparent text-xs text-white font-medium outline-none border-b border-transparent focus:border-nleAccent pb-0.5">
                 `;
                 container.appendChild(row);
             });
+        }
+
+        function nudgeCue(idx, delta) {
+            const cue = state.cues[idx];
+            if (!cue) return;
+            const dur = cue.end - cue.start;
+            cue.start = Math.max(0, cue.start + delta);
+            cue.end = cue.start + dur;
+            renderCueEditorList();
+            renderTimelineTextBlocks();
         }
 
         function editCueText(idx, val) {
@@ -695,58 +933,7 @@
             });
         }
 
-        // Live Speech-to-Text Transcription into Script Box
-        let speechRecognizer = null;
-        function toggleSpeechCapture() {
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRec) {
-                notify("Unsupported", "Speech recognition unavailable in this browser.");
-                return;
-            }
-
-            const btn = document.getElementById('speechBtn');
-            if (state.isTranscribing && speechRecognizer) {
-                state.isTranscribing = false;
-                speechRecognizer.stop();
-                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i><span>Transcribe Audio</span>`;
-                lucide.createIcons();
-                return;
-            }
-
-            speechRecognizer = new SpeechRec();
-            speechRecognizer.continuous = true;
-            speechRecognizer.interimResults = false;
-            speechRecognizer.lang = 'en-US';
-
-            speechRecognizer.onresult = (e) => {
-                const box = document.getElementById('rawScriptBox');
-                for (let i = e.resultIndex; i < e.results.length; i++) {
-                    if (e.results[i].isFinal) {
-                        const transcript = e.results[i][0].transcript.trim();
-                        if (transcript) {
-                            box.value = (box.value ? box.value + '\n' : '') + transcript;
-                            generateTimedCuesFromScript();
-                        }
-                    }
-                }
-            };
-
-            speechRecognizer.onerror = () => {
-                state.isTranscribing = false;
-                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i><span>Transcribe Audio</span>`;
-                lucide.createIcons();
-            };
-
-            state.isTranscribing = true;
-            if (state.isMuted) toggleMute();
-            if (state.hasMedia && videoEl.paused) togglePlayback();
-            speechRecognizer.start();
-            btn.innerHTML = `<i data-lucide="radio" class="w-3 h-3 text-red-400 animate-pulse"></i><span>Listening...</span>`;
-            lucide.createIcons();
-            notify("Transcribing", "Playing video audio into script cues...");
-        }
-
-        // --- INSPECTOR CONTROLS ---
+        // --- INSPECTOR & FRAMING CONTROLS ---
         function setAspectRatio(ratio) {
             state.aspectRatio = ratio;
             ['9:16', '16:9', '1:1', '4:5'].forEach(r => {
@@ -758,6 +945,20 @@
                 }
             });
             setupCanvasResolution();
+        }
+
+        function setFramingMode(mode) {
+            state.framingMode = mode;
+            ['fit-blur', 'fill-crop'].forEach(m => {
+                const btn = document.getElementById(`fm-${m}`);
+                if (btn) {
+                    btn.className = m === mode
+                        ? 'py-1.5 px-2 rounded border border-nleAccent bg-blue-500/15 text-xs font-mono font-semibold text-white'
+                        : 'py-1.5 px-2 rounded border border-nleBorder bg-[#0E1014] text-xs font-mono text-gray-400';
+                }
+            });
+            document.getElementById('blurAmountControl').classList.toggle('hidden', mode !== 'fit-blur');
+            document.getElementById('panXControl').classList.toggle('hidden', mode !== 'fill-crop');
         }
 
         function setQuality(q) {
@@ -776,16 +977,13 @@
         function updateTransform() {
             const z = parseInt(document.getElementById('zoomSlider').value, 10);
             const px = parseInt(document.getElementById('panXSlider').value, 10);
+            const b = parseInt(document.getElementById('blurSlider').value, 10);
             state.zoom = z / 100;
             state.panX = px / 100;
+            state.blurPx = b;
             document.getElementById('zoomValLabel').innerText = `${z}%`;
             document.getElementById('panXValLabel').innerText = `${px}%`;
-        }
-
-        function resetTransform() {
-            document.getElementById('zoomSlider').value = 100;
-            document.getElementById('panXSlider').value = 0;
-            updateTransform();
+            document.getElementById('blurValLabel').innerText = `${b}px`;
         }
 
         function updateCaptionSettings() {
@@ -814,7 +1012,7 @@
             document.getElementById('monitorResBadge').innerText = `${canvas.width}×${canvas.height}`;
         }
 
-        // --- PROGRAM MONITOR COMPOSITOR (VIDEO + TRANSFORM + WORD-SYNCED CAPTIONS) ---
+        // --- PROGRAM MONITOR COMPOSITOR (FIT + BLUR BG OR FILL CROP + EXACT TIMED CAPTIONS) ---
         function compositeFrameAtTime(timeSec) {
             const canvas = document.getElementById('programCanvas');
             const ctx = canvas.getContext('2d');
@@ -833,26 +1031,60 @@
                 const targetAspect = w / h;
                 const videoAspect = vw / vh;
 
-                let baseSw, baseSh;
-                if (videoAspect > targetAspect) {
-                    baseSh = vh;
-                    baseSw = vh * targetAspect;
+                if (state.framingMode === 'fit-blur') {
+                    // 1. Draw full-bleed blurred & darkened background fill
+                    ctx.save();
+                    ctx.filter = `blur(${state.blurPx}px) brightness(0.45)`;
+                    let bgSw, bgSh, bgSx, bgSy;
+                    if (videoAspect > targetAspect) {
+                        bgSh = vh;
+                        bgSw = vh * targetAspect;
+                        bgSx = (vw - bgSw) / 2;
+                        bgSy = 0;
+                    } else {
+                        bgSw = vw;
+                        bgSh = vw / targetAspect;
+                        bgSx = 0;
+                        bgSy = (vh - bgSh) / 2;
+                    }
+                    // Overscan slightly to prevent blurred edge transparency
+                    ctx.drawImage(videoEl, bgSx, bgSy, bgSw, bgSh, -40, -40, w + 80, h + 80);
+                    ctx.restore();
+
+                    // 2. Draw crisp full-frame foreground centered with optional scale
+                    let fgW, fgH;
+                    if (videoAspect > targetAspect) {
+                        fgW = w * state.zoom;
+                        fgH = (w / videoAspect) * state.zoom;
+                    } else {
+                        fgH = h * state.zoom;
+                        fgW = (h * videoAspect) * state.zoom;
+                    }
+                    const dx = (w - fgW) / 2;
+                    const dy = (h - fgH) / 2;
+                    ctx.drawImage(videoEl, 0, 0, vw, vh, dx, dy, fgW, fgH);
                 } else {
-                    baseSw = vw;
-                    baseSh = vw / targetAspect;
+                    // Fill (Crop) mode with Zoom & Horizontal Pan
+                    let baseSw, baseSh;
+                    if (videoAspect > targetAspect) {
+                        baseSh = vh;
+                        baseSw = vh * targetAspect;
+                    } else {
+                        baseSw = vw;
+                        baseSh = vw / targetAspect;
+                    }
+
+                    const sw = baseSw / state.zoom;
+                    const sh = baseSh / state.zoom;
+                    const maxOffsetX = (vw - sw) / 2;
+                    const sx = Math.max(0, Math.min(vw - sw, (vw - sw) / 2 + state.panX * maxOffsetX * 2));
+                    const sy = (vh - sh) / 2;
+
+                    ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, w, h);
                 }
-
-                // Apply Zoom Scale & Horizontal Pan
-                const sw = baseSw / state.zoom;
-                const sh = baseSh / state.zoom;
-                const maxOffsetX = (vw - sw) / 2;
-                const sx = Math.max(0, Math.min(vw - sw, (vw - sw) / 2 + state.panX * maxOffsetX * 2));
-                const sy = (vh - sh) / 2;
-
-                ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, w, h);
             }
 
-            // Render Active Caption Cue with Word-by-Word Progress Highlighting
+            // Render Active Caption Cue matched to exact timeSec
             if (state.captionTheme !== 'off' && state.cues.length > 0) {
                 const activeCue = state.cues.find(c => timeSec >= c.start && timeSec <= c.end);
                 if (activeCue) {
@@ -864,15 +1096,14 @@
 
         function drawStyledCaption(ctx, text, progress, w, h) {
             ctx.save();
-            const fontSize = Math.floor(w * 0.054);
+            const fontSize = Math.floor(w * 0.052);
             ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
             ctx.textBaseline = 'middle';
 
             const words = text.split(/\s+/).filter(Boolean);
             const activeWordIdx = Math.floor(progress * words.length);
-            const maxLineWidth = w * 0.84;
+            const maxLineWidth = w * 0.86;
 
-            // Group words into wrapped lines while preserving global word index for karaoke highlight
             const lines = [];
             let currentLine = [];
             let currentWidth = 0;
@@ -925,7 +1156,6 @@
                         ctx.fillStyle = isCurrentWord ? '#60A5FA' : '#F9FAFB';
                         ctx.fillText(item.word, cursorX, y);
                     } else {
-                        // Clean White Outline
                         ctx.lineWidth = Math.max(6, fontSize * 0.14);
                         ctx.lineJoin = 'round';
                         ctx.strokeStyle = '#000000';
@@ -944,7 +1174,11 @@
         function mainLoop() {
             if (state.hasMedia && !state.isExporting) {
                 if (state.isPlaying && videoEl.currentTime >= state.outPoint) {
-                    videoEl.currentTime = state.inPoint;
+                    if (state.tapSyncActive) {
+                        toggleTapSyncSession();
+                    } else {
+                        videoEl.currentTime = state.inPoint;
+                    }
                 }
                 const t = videoEl.currentTime;
                 compositeFrameAtTime(t);
@@ -967,6 +1201,10 @@
             if (typeof VideoEncoder === 'undefined' || typeof Mp4Muxer === 'undefined') {
                 notify("Browser Unsupported", "WebCodecs MP4 encoding is unavailable in this browser.");
                 return;
+            }
+
+            if (state.tapSyncActive) {
+                toggleTapSyncSession();
             }
 
             state.isExporting = true;
