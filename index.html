@@ -3,11 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ClipPulse AI – Audio + Video MP4 Exporter</title>
+    <title>ClipPulse Studio — HD Video Clipper</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Pure JS MP4 Muxer (Supports H.264 + AAC Audio) -->
     <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
     <script>
         tailwind.config = {
@@ -20,234 +19,253 @@
                         mono: ['JetBrains Mono', 'monospace'],
                     },
                     colors: {
-                        slateDark: '#0D090E',
-                        slateCard: '#18111A',
-                        slateBorder: '#271E2B',
-                        brandCyan: '#7C3AED',
-                        brandYellow: '#B88D04',
+                        canvasBg: '#09090B',
+                        surface: '#111114',
+                        surfaceHover: '#18181C',
+                        borderSubtle: '#27272A',
+                        accent: '#6366F1',
+                        accentHover: '#4F46E5',
                     }
                 }
             }
         }
     </script>
     <style>
-        body { background-color: #0D090E; color: #F8F4F9; font-family: 'Inter', sans-serif; overflow-x: hidden; }
-        .bg-studio { background: linear-gradient(135deg, #0D090E 0%, #17101B 50%, #1C1124 100%); }
-        .glass-panel { background: rgba(24, 17, 26, 0.75); backdrop-filter: blur(16px); border: 1px solid rgba(124, 58, 237, 0.2); }
-        .glass-pill { background: rgba(13, 9, 14, 0.92); backdrop-filter: blur(12px); border: 1px solid rgba(124, 58, 237, 0.4); }
-        input[type="range"] { accent-color: #7C3AED; }
+        body {
+            background-color: #09090B;
+            color: #FAFAFA;
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .card {
+            background-color: #111114;
+            border: 1px solid #27272A;
+        }
+        input[type="range"] {
+            accent-color: #6366F1;
+        }
+        /* Clean minimalist scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #09090B; }
+        ::-webkit-scrollbar-thumb { background: #27272A; border-radius: 9999px; }
     </style>
 </head>
-<body class="bg-studio min-h-screen selection:bg-brandCyan selection:text-white">
+<body class="min-h-screen flex flex-col selection:bg-accent selection:text-white">
 
-    <!-- Hidden Real Video Source Element for Local File Uploads -->
+    <!-- Hidden Video Source Element -->
     <video id="hiddenSourceVideo" class="hidden" playsinline crossorigin="anonymous"></video>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 ease-out pointer-events-none">
-        <div class="glass-pill px-5 py-3 rounded-2xl flex items-center gap-3 shadow-2xl">
-            <div id="toastIcon" class="w-2.5 h-2.5 rounded-full bg-brandCyan"></div>
+    <!-- Minimalist Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 pointer-events-none">
+        <div class="bg-[#18181C] border border-[#27272A] px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+            <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <div>
-                <p id="toastTitle" class="text-xs font-mono font-bold text-white uppercase tracking-wider"></p>
-                <p id="toastMessage" class="text-sm font-medium text-slate-300"></p>
+                <p id="toastTitle" class="text-xs font-semibold text-white"></p>
+                <p id="toastMessage" class="text-xs text-zinc-400"></p>
             </div>
         </div>
     </div>
 
-    <!-- Render Progress Modal -->
+    <!-- HD Export Progress Modal -->
     <div id="renderModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="glass-panel max-w-md w-full rounded-2xl p-6 flex flex-col gap-4 border border-brandCyan/50 shadow-2xl">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-brandCyan/20 flex items-center justify-center text-brandCyan">
-                    <i data-lucide="film" class="w-5 h-5 animate-pulse"></i>
-                </div>
-                <div>
-                    <h3 class="font-display font-bold text-base text-white">Encoding H.264 + AAC MP4</h3>
-                    <p id="renderStatusText" class="text-xs text-slate-400 font-mono">Muxing video frames & audio track...</p>
+        <div class="card max-w-sm w-full rounded-2xl p-6 flex flex-col gap-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center">
+                        <i data-lucide="film" class="w-4 h-4 animate-pulse"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-white">Exporting 1080p HD MP4</h3>
+                        <p id="renderResolutionLabel" class="text-[11px] font-mono text-zinc-400">1080×1920 • 8 Mbps H.264 + AAC</p>
+                    </div>
                 </div>
             </div>
-            <div class="w-full bg-slateDark h-3 rounded-full overflow-hidden border border-white/10">
-                <div id="renderProgressBar" class="bg-gradient-to-r from-brandCyan to-emerald-400 h-full w-0 transition-all duration-150"></div>
+
+            <div class="w-full bg-zinc-900 h-2 rounded-full overflow-hidden">
+                <div id="renderProgressBar" class="bg-accent h-full w-0 transition-all duration-150"></div>
             </div>
-            <div class="flex justify-between text-xs font-mono text-slate-400">
+
+            <div class="flex justify-between text-xs font-mono text-zinc-400">
                 <span id="renderTimeProgress">00:00 / 01:00</span>
-                <span id="renderPercentText">0%</span>
+                <span id="renderPercentText" class="text-white font-semibold">0%</span>
             </div>
-            <button onclick="cancelRender()" class="mt-2 w-full py-2 rounded-xl bg-slateDark hover:bg-red-500/20 text-slate-300 hover:text-red-400 border border-white/10 text-xs font-mono transition">
+
+            <p class="text-[11px] text-zinc-500 leading-relaxed">Keep this tab open until complete. Audio and dynamic captions are muxed in real time.</p>
+
+            <button onclick="cancelRender()" class="w-full py-2 rounded-lg bg-zinc-900 hover:bg-red-500/15 text-zinc-300 hover:text-red-400 border border-zinc-800 text-xs font-medium transition">
                 Cancel Export
             </button>
         </div>
     </div>
 
-    <!-- Header Navigation -->
-    <header class="glass-panel border-b border-white/10 sticky top-0 z-40">
-        <div class="max-w-[1800px] mx-auto px-4 lg:px-6 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brandCyan to-brandYellow flex items-center justify-center font-extrabold text-base text-white shadow-lg">
+    <!-- Minimalist Top Navigation -->
+    <header class="border-b border-[#27272A] bg-[#09090B]/90 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-accent flex items-center justify-center text-white font-display font-extrabold text-xs">
                     CP
                 </div>
-                <div>
-                    <h1 class="font-display font-extrabold text-lg tracking-tight text-white flex items-center gap-2">
-                        ClipPulse AI <span class="bg-emerald-500/10 text-emerald-400 text-[10px] font-mono px-2 py-0.5 rounded border border-emerald-500/30">AV-SYNC MP4</span>
-                    </h1>
-                </div>
+                <span class="font-display font-bold text-base tracking-tight text-white">ClipPulse</span>
+                <span class="text-[11px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md">1080p HD</span>
             </div>
 
-            <button onclick="runAutoPipeline();" id="mainPipelineBtn" class="bg-gradient-to-r from-brandCyan to-purple-700 hover:from-purple-600 hover:to-indigo-800 text-white font-bold px-4 py-2 rounded-xl shadow-lg text-xs flex items-center gap-2 cursor-pointer">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                <span>Generate Viral Shorts</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <span id="headerStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800 px-2.5 py-1 rounded-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    Sample Stream
+                </span>
+                <label class="cursor-pointer bg-accent hover:bg-accentHover text-white text-xs font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span>Upload Video</span>
+                    <input type="file" id="videoUploadInput" accept="video/*" class="hidden" onchange="handleFileUpload(event)">
+                </label>
+            </div>
         </div>
     </header>
 
-    <!-- Main 3-Column Studio Workspace -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 lg:p-5 max-w-[1800px] w-full mx-auto">
-        
-        <!-- COLUMN 1: Source Media & Controls -->
-        <section class="lg:col-span-3 flex flex-col gap-4">
-            
-            <!-- 1. Video Source Input Card -->
-            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
+    <!-- Clean 3-Panel Studio Layout -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- LEFT PANEL: Format, Quality & Source Controls (3 cols) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4">
+
+            <!-- Source Selector -->
+            <div class="card rounded-xl p-4 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
-                    <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
-                        <span class="bg-brandCyan/20 text-brandCyan text-xs font-mono w-6 h-6 rounded-md flex items-center justify-center">01</span>
-                        Source Video
-                    </h2>
-                    <span id="sourceTypeBadge" class="text-amber-400 font-mono text-[10px]">SAMPLE STREAM</span>
+                    <span class="text-xs font-semibold text-zinc-200">Source Media</span>
+                    <span id="uploadedFileName" class="text-[11px] font-mono text-zinc-500 truncate max-w-[130px]">Built-in Demo</span>
                 </div>
 
-                <!-- File Upload Zone -->
-                <label id="dropZone" class="group relative border-2 border-dashed border-slate-700/80 hover:border-brandCyan/70 rounded-xl p-3.5 text-center cursor-pointer transition bg-slateDark/60 hover:bg-slateDark">
-                    <input type="file" id="videoUploadInput" accept="video/*" class="hidden" onchange="handleFileUpload(event)">
-                    <div class="flex flex-col items-center gap-1.5">
-                        <div class="w-8 h-8 rounded-lg bg-slate-800 group-hover:bg-brandCyan/20 flex items-center justify-center transition">
-                            <i data-lucide="upload-cloud" class="w-4 h-4 text-slate-300 group-hover:text-brandCyan transition"></i>
-                        </div>
-                        <p class="text-xs font-medium text-slate-200">Upload Your Video (<span class="text-brandCyan underline">browse</span>)</p>
-                        <p id="uploadedFileName" class="text-[10px] text-slate-400 truncate max-w-full">Supports MP4, MOV, WebM with Audio</p>
-                    </div>
-                </label>
-
-                <!-- Pre-Loaded Sample Streams -->
-                <div class="flex flex-col space-y-1.5">
-                    <span class="text-[10px] uppercase font-mono text-slate-400 tracking-wider">Or Test Sample Streams</span>
-                    
-                    <button onclick="loadSampleVideo(0);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 text-left group">
-                        <div class="flex items-center gap-2.5 overflow-hidden">
-                            <i data-lucide="mic" class="w-4 h-4 text-brandCyan shrink-0"></i>
-                            <div class="truncate">
-                                <p class="text-xs font-semibold text-white truncate">Tech Founders Podcast Ep. 42</p>
-                                <p class="text-[10px] text-slate-400">AI Agents & Future of Work</p>
-                            </div>
-                        </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="loadSampleVideo(0);" id="sampleBtn-0" class="py-2 px-2.5 rounded-lg border border-accent bg-accent/10 text-left transition">
+                        <p class="text-xs font-medium text-white truncate">Tech Podcast</p>
+                        <p class="text-[10px] text-zinc-400">AI & Startups</p>
                     </button>
-
-                    <button onclick="loadSampleVideo(1);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 text-left group">
-                        <div class="flex items-center gap-2.5 overflow-hidden">
-                            <i data-lucide="utensils" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-                            <div class="truncate">
-                                <p class="text-xs font-semibold text-white truncate">4K Tokyo Street Food</p>
-                                <p class="text-[10px] text-slate-400">Shinjuku Culinary Tour</p>
-                            </div>
-                        </div>
+                    <button onclick="loadSampleVideo(1);" id="sampleBtn-1" class="py-2 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-900 text-left transition">
+                        <p class="text-xs font-medium text-zinc-300 truncate">Tokyo Vlog</p>
+                        <p class="text-[10px] text-zinc-500">Street Food</p>
                     </button>
                 </div>
             </div>
 
-            <!-- 2. Format & Duration Rules -->
-            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
-                        <span class="bg-brandCyan/20 text-brandCyan text-xs font-mono w-6 h-6 rounded-md flex items-center justify-center">02</span>
-                        Duration & Aspect Ratio
-                    </h2>
-                </div>
-
-                <!-- Target Clip Length -->
-                <div class="flex flex-col gap-1.5">
-                    <span class="text-xs text-slate-400 font-medium">Target Clip Length</span>
-                    <div class="grid grid-cols-4 gap-2">
-                        <button onclick="setClipLength(15);" id="dur-15" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition">15s</button>
-                        <button onclick="setClipLength(30);" id="dur-30" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition">30s</button>
-                        <button onclick="setClipLength(60);" id="dur-60" class="py-1.5 rounded-lg border border-brandCyan/50 bg-brandCyan/10 text-white font-mono font-bold text-xs transition">60s</button>
-                        <button onclick="setClipLength(90);" id="dur-90" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition">90s</button>
+            <!-- Output Format & HD Quality -->
+            <div class="card rounded-xl p-4 flex flex-col gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-200 mb-2">Clip Duration</label>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="setClipLength(15);" id="dur-15" class="py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition">15s</button>
+                        <button onclick="setClipLength(30);" id="dur-30" class="py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition">30s</button>
+                        <button onclick="setClipLength(60);" id="dur-60" class="py-1.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition">60s</button>
+                        <button onclick="setClipLength(90);" id="dur-90" class="py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition">90s</button>
                     </div>
-                    <p class="text-[10px] text-slate-400 font-mono">Captures original AAC audio + H.264 video.</p>
                 </div>
 
-                <!-- Video Frame Ratio -->
-                <div class="flex flex-col gap-1.5 pt-2 border-t border-white/5">
-                    <span class="text-xs text-slate-400 font-medium">Video Frame Ratio</span>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="setAspectRatio('9:16');" id="ratio-9-16" class="p-2.5 rounded-xl border border-brandCyan bg-brandCyan/15 text-left transition">
-                            <p class="text-xs font-bold text-white">9:16 Vertical</p>
-                            <p class="text-[10px] text-slate-400">Shorts / Reels</p>
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-200 mb-2">Aspect Ratio (Full HD)</label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="setAspectRatio('9:16');" id="ratio-9-16" class="p-2 rounded-lg border border-accent bg-accent/15 text-left transition">
+                            <p class="text-xs font-medium text-white">9:16 Vertical</p>
+                            <p class="text-[10px] font-mono text-zinc-400">1080×1920</p>
                         </button>
-                        <button onclick="setAspectRatio('1:1');" id="ratio-1-1" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition">
-                            <p class="text-xs font-bold text-slate-300">1:1 Square</p>
-                            <p class="text-[10px] text-slate-500">IG / LinkedIn</p>
+                        <button onclick="setAspectRatio('1:1');" id="ratio-1-1" class="p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition">
+                            <p class="text-xs font-medium text-zinc-300">1:1 Square</p>
+                            <p class="text-[10px] font-mono text-zinc-500">1080×1080</p>
                         </button>
-                        <button onclick="setAspectRatio('4:5');" id="ratio-4-5" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition">
-                            <p class="text-xs font-bold text-slate-300">4:5 Portrait</p>
-                            <p class="text-[10px] text-slate-500">Meta Feed</p>
+                        <button onclick="setAspectRatio('4:5');" id="ratio-4-5" class="p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition">
+                            <p class="text-xs font-medium text-zinc-300">4:5 Portrait</p>
+                            <p class="text-[10px] font-mono text-zinc-500">1080×1350</p>
                         </button>
-                        <button onclick="setAspectRatio('16:9');" id="ratio-16-9" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition">
-                            <p class="text-xs font-bold text-slate-300">16:9 Wide</p>
-                            <p class="text-[10px] text-slate-500">YouTube / X</p>
+                        <button onclick="setAspectRatio('16:9');" id="ratio-16-9" class="p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition">
+                            <p class="text-xs font-medium text-zinc-300">16:9 Wide</p>
+                            <p class="text-[10px] font-mono text-zinc-500">1920×1080</p>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-200 mb-2">Export Quality</label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="setQualityPreset('1080p');" id="qual-1080p" class="py-1.5 px-2.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition">
+                            1080p HD (8M)
+                        </button>
+                        <button onclick="setQualityPreset('720p');" id="qual-720p" class="py-1.5 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 transition">
+                            720p Fast (4M)
                         </button>
                     </div>
                 </div>
             </div>
-        </section>
+        </aside>
 
-        <!-- COLUMN 2: Center Interactive Framing Stage -->
-        <section class="lg:col-span-6 flex flex-col gap-4">
-            <div class="glass-panel flex items-center justify-between px-4 py-3 rounded-2xl">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-brandCyan animate-pulse"></span>
-                    <span class="text-xs font-mono uppercase text-white font-bold">CANVAS + AUDIO STAGE</span>
-                    <span id="previewTitle" class="text-xs text-slate-400 truncate max-w-[160px]">Tech Founders Podcast</span>
+        <!-- CENTER PANEL: HD Canvas Preview & Dynamic Script Editor (5 cols) -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+
+            <!-- Preview Toolbar -->
+            <div class="card rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="resolutionPill" class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">1080×1920</span>
+                    <span id="previewTitle" class="text-xs font-medium text-zinc-300 truncate">Why 99% of AI Wrappers Will Die</span>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <button onclick="togglePreviewMute();" id="mutePreviewBtn" title="Toggle Preview Audio" class="p-1.5 rounded-lg bg-slateDark border border-white/10 text-slate-300 hover:text-white transition">
-                        <i data-lucide="volume-x" class="w-4 h-4"></i>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="togglePreviewMute();" id="mutePreviewBtn" title="Mute / Unmute Preview" class="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition">
+                        <i data-lucide="volume-x" class="w-3.5 h-3.5"></i>
                     </button>
-                    <select id="captionStyleSelect" onchange="updateCaptionRender();" class="bg-slateDark border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white outline-none">
-                        <option value="pop">Hormozi Bold Pop</option>
-                        <option value="cyber">Kinetic Cyber Neon</option>
-                        <option value="clean">Minimalist Clean</option>
+                    <select id="captionStyleSelect" onchange="updateCaptionStyle();" class="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-zinc-200 outline-none focus:border-accent">
+                        <option value="pop">Bold Yellow Pop</option>
+                        <option value="clean">Clean Subtitle Box</option>
+                        <option value="neon">Cyan Glow</option>
+                        <option value="off">Captions Off</option>
                     </select>
                 </div>
             </div>
 
-            <!-- Main Canvas Viewport -->
-            <div class="relative w-full rounded-2xl bg-black overflow-hidden flex items-center justify-center shadow-2xl border border-white/10" style="min-height: 440px;">
-                <canvas id="studioCanvas" class="max-h-[440px] w-auto object-contain rounded-lg shadow-lg"></canvas>
+            <!-- HD Video Canvas Stage -->
+            <div class="relative w-full rounded-xl bg-black border border-[#27272A] overflow-hidden flex items-center justify-center" style="min-height: 400px;">
+                <canvas id="studioCanvas" class="max-h-[420px] w-auto object-contain"></canvas>
             </div>
 
-            <!-- Timeline & Playback Scrubber Bar -->
-            <div class="glass-panel p-4 rounded-2xl flex flex-col gap-2">
-                <div class="flex items-center justify-between">
-                    <button onclick="togglePlayPause();" id="playPauseIcon" class="w-9 h-9 rounded-lg bg-brandCyan hover:bg-purple-600 flex items-center justify-center text-white transition cursor-pointer">
-                        <i data-lucide="play" class="w-4 h-4"></i>
-                    </button>
-                    <div class="flex-1 mx-4 flex items-center">
-                        <input id="timelineScrubber" type="range" min="0" max="100" value="0" oninput="scrubTime(this.value);" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+            <!-- Playback Scrubber -->
+            <div class="card rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+                <button onclick="togglePlayPause();" id="playPauseIcon" class="w-8 h-8 rounded-lg bg-accent hover:bg-accentHover flex items-center justify-center text-white transition shrink-0">
+                    <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+                </button>
+                <input id="timelineScrubber" type="range" min="0" max="100" value="0" oninput="scrubTime(this.value);" class="flex-1 h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer">
+                <span id="timecode" class="text-[11px] font-mono text-zinc-400 shrink-0">00:00 / 01:00</span>
+            </div>
+
+            <!-- Dynamic Video Script / Captions Editor -->
+            <div class="card rounded-xl p-3.5 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <i data-lucide="subtitles" class="w-3.5 h-3.5 text-accent"></i>
+                        <span class="text-xs font-semibold text-white">Clip Caption Script</span>
                     </div>
-                    <span id="timecode" class="text-xs font-mono text-slate-300 font-bold">00:00 / 05:00</span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="toggleLiveSpeechTranscribe();" id="liveTranscribeBtn" class="text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 px-2.5 py-1 rounded-md transition flex items-center gap-1">
+                            <i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i>
+                            <span>Auto-Listen</span>
+                        </button>
+                        <button onclick="regenerateScriptFromTitle();" class="text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 px-2.5 py-1 rounded-md transition">
+                            Auto-Generate
+                        </button>
+                    </div>
+                </div>
+                <textarea id="clipScriptInput" rows="3" oninput="onScriptManualEdit()" placeholder="Enter caption lines (one phrase per line — automatically timed across the full clip duration)..." class="w-full bg-zinc-950 border border-zinc-800 focus:border-accent rounded-lg p-2.5 text-xs font-mono text-zinc-200 outline-none resize-none leading-relaxed"></textarea>
+                <div class="flex items-center justify-between text-[10px] font-mono text-zinc-500">
+                    <span id="captionTimingHint">Each line displays evenly across the clip timeline</span>
+                    <span id="lineCountBadge">0 lines</span>
                 </div>
             </div>
         </section>
 
-        <!-- COLUMN 3: Generated Clips & Download Deck -->
-        <section class="lg:col-span-3 flex flex-col gap-3">
-            <div class="flex items-center justify-between px-1">
-                <h3 class="font-display font-bold text-sm text-white">Generated Shorts ( 4 )</h3>
-                <span class="text-xs font-mono text-emerald-400">Audio + MP4</span>
+        <!-- RIGHT PANEL: Generated Clips & One-Tap HD Export (4 cols) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between px-0.5">
+                <span class="text-xs font-semibold text-zinc-200">Generated Clips</span>
+                <span class="text-[11px] font-mono text-zinc-500">Tap clip to edit script</span>
             </div>
 
-            <div id="clipsContainer" class="flex flex-col gap-3"></div>
+            <div id="clipsContainer" class="flex flex-col gap-2.5"></div>
         </section>
 
     </main>
@@ -257,6 +275,7 @@
             selectedSampleIndex: 0,
             targetDuration: 60,
             aspectRatio: '9:16',
+            qualityPreset: '1080p',
             isPlaying: true,
             isPreviewMuted: true,
             activeClipIndex: 0,
@@ -264,39 +283,139 @@
             hasUploadedVideo: false,
             captionStyle: 'pop',
             isRendering: false,
-            cancelRequested: false
+            cancelRequested: false,
+            isListeningSpeech: false
         };
 
+        // Each clip has its own distinct multi-line script so captions evolve throughout the entire clip
         const sampleVideos = [
             {
                 title: "Tech Founders Podcast Ep. 42",
                 duration: 300,
                 subjectType: 'podcast',
-                captions: ["STOP BUILDING", "OWN THE WORKFLOW", "THIN AI WRAPPERS", "AGENTS WORK 24/7", "WHILE YOU SLEEP"],
                 clips: [
-                    { title: "Why 99% of AI Wrappers Will Die in 2026", start: 0, score: 97, tag: "Contrarian Hook" },
-                    { title: "The 3-Person Billion Dollar Blueprint", start: 60, score: 95, tag: "Founder Secret" },
-                    { title: "How Autonomous Agents Make Money", start: 120, score: 92, tag: "High Retention" },
-                    { title: "What OpenAI & Anthropic Won't Tell You", start: 180, score: 89, tag: "Debate Trigger" }
+                    {
+                        title: "Why 99% of AI Wrappers Will Die",
+                        start: 0,
+                        score: 97,
+                        script: [
+                            "STOP BUILDING THIN AI WRAPPERS",
+                            "USERS CAN TELL IN FIVE SECONDS",
+                            "IF YOU ONLY WRAP A PROMPT",
+                            "BIG LABS WILL REPLACE YOU NEXT MONTH",
+                            "INSTEAD OWN THE DAILY WORKFLOW",
+                            "SOLVE A PAINFUL MANUAL BOTTLENECK",
+                            "CONNECT DIRECTLY TO THEIR DATA",
+                            "THAT IS HOW YOU BUILD A MOAT"
+                        ]
+                    },
+                    {
+                        title: "The 3-Person Billion Dollar Blueprint",
+                        start: 60,
+                        score: 95,
+                        script: [
+                            "YOU DO NOT NEED 200 EMPLOYEES",
+                            "THREE FOCUSED BUILDERS CAN SCALE FAST",
+                            "AUTOMATE SUPPORT WITH AI AGENTS",
+                            "KEEP INFRASTRUCTURE LEAN AND SERVERLESS",
+                            "SHIP PRODUCT UPDATES EVERY SINGLE DAY",
+                            "TALK TO CUSTOMERS DIRECTLY",
+                            "PROFIT MARGINS STAY ABOVE 85 PERCENT",
+                            "WELCOME TO THE TINY TEAM ERA"
+                        ]
+                    },
+                    {
+                        title: "How Autonomous Agents Make Money",
+                        start: 120,
+                        score: 92,
+                        script: [
+                            "CHATBOTS WAIT FOR YOU TO TYPE",
+                            "AUTONOMOUS AGENTS WORK WHILE YOU SLEEP",
+                            "THEY MONITOR LEADS IN REAL TIME",
+                            "DRAFT PERSONALIZED PROPOSALS AUTOMATICALLY",
+                            "FOLLOW UP WITHOUT HUMAN DELAY",
+                            "CLOSE DEALS ACROSS EVERY TIMEZONE",
+                            "THAT IS REAL SOFTWARE LEVERAGE"
+                        ]
+                    },
+                    {
+                        title: "What AI Labs Won't Tell You",
+                        start: 180,
+                        score: 89,
+                        script: [
+                            "MODELS ARE BECOMING A COMMODITY",
+                            "BENCHMARK SCORES DO NOT PAY BILLS",
+                            "SPEED AND RELIABILITY WIN USERS",
+                            "DISTRIBUTION BEATS RAW MODEL SIZE",
+                            "BUILD FOR ONE SPECIFIC NICHE FIRST",
+                            "DOMINATE THAT VERTICAL COMPLETELY"
+                        ]
+                    }
                 ]
             },
             {
-                title: "4K Tokyo Street Food",
+                title: "4K Tokyo Street Food Tour",
                 duration: 300,
                 subjectType: 'vlog',
-                captions: ["HIDDEN TOKYO ALLEY", "ONLY 4 DOLLARS", "INCREDIBLE TEXTURE", "CRISPY OUTSIDE", "JUICY INSIDE"],
                 clips: [
-                    { title: "The $4 Wagyu Ramen in Shinjuku", start: 0, score: 96, tag: "POV Food Reveal" },
-                    { title: "Tokyo's Secret Late Night Tsukemen", start: 60, score: 91, tag: "Hidden Tokyo" },
-                    { title: "World's Best Matcha Pancake", start: 120, score: 88, tag: "ASMR Magic" },
-                    { title: "Tokyo Vending Machine Haul", start: 180, score: 85, tag: "Nightlife POV" }
+                    {
+                        title: "The $4 Wagyu Ramen in Shinjuku",
+                        start: 0,
+                        score: 96,
+                        script: [
+                            "HIDDEN DOWN A NARROW SHINJUKU ALLEY",
+                            "NO ENGLISH MENU ON THE WALL",
+                            "ORDER AT THE VENDING MACHINE OUTSIDE",
+                            "RICH 18-HOUR SIMMERED BROTH",
+                            "MELT IN YOUR MOUTH WAGYU SLICES",
+                            "ALL FOR LESS THAN FOUR DOLLARS",
+                            "EASILY THE BEST BOWL IN TOKYO"
+                        ]
+                    },
+                    {
+                        title: "Tokyo's Secret Late Night Tsukemen",
+                        start: 60,
+                        score: 91,
+                        script: [
+                            "IT IS TWO IN THE MORNING IN SHIBUYA",
+                            "LOCALS LINE UP AROUND THE BLOCK",
+                            "THICK HAND-CUT COLD NOODLES",
+                            "DIPPED INTO PIPING HOT SEAFOOD BROTH",
+                            "ADD YUZU PEEL FOR FRESH CITRUS",
+                            "PURE COMFORT IN EVERY BITE"
+                        ]
+                    },
+                    {
+                        title: "World's Fluffiest Matcha Soufflé",
+                        start: 120,
+                        score: 88,
+                        script: [
+                            "WATCH HOW MUCH THESE PANCAKES JIGGLE",
+                            "WHIPPED EGG WHITES COOKED SLOWLY",
+                            "TOPPED WITH KYOTO UJI MATCHA CREAM",
+                            "LIGHT AS AIR AND NOT TOO SWEET",
+                            "WORTH EVERY MINUTE OF THE WAIT"
+                        ]
+                    },
+                    {
+                        title: "Midnight Konbini Snack Haul",
+                        start: 180,
+                        score: 85,
+                        script: [
+                            "JAPANESE CONVENIENCE STORES ARE UNMATCHED",
+                            "FAMOUS EGG SALAD SANDWICH FIRST",
+                            "CRISPY HOT FRIED CHICKEN COUNTER",
+                            "LIMITED EDITION PEACH SODA",
+                            "TEN DOLLARS FEEDS YOU LIKE ROYALTY"
+                        ]
+                    }
                 ]
             }
         ];
 
         const hiddenVideo = document.getElementById('hiddenSourceVideo');
 
-        // Persistent Web Audio routing so we can capture audio from <video> even when preview speakers are muted
+        // Web Audio routing for real audio capture
         let sharedAudioCtx = null;
         let mediaElementSource = null;
         let previewGainNode = null;
@@ -324,10 +443,54 @@
             const btn = document.getElementById('mutePreviewBtn');
             if (btn) {
                 btn.innerHTML = appState.isPreviewMuted
-                    ? '<i data-lucide="volume-x" class="w-4 h-4"></i>'
-                    : '<i data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>';
+                    ? '<i data-lucide="volume-x" class="w-3.5 h-3.5"></i>'
+                    : '<i data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-400"></i>';
                 lucide.createIcons();
             }
+        }
+
+        // Generate unique script lines based on uploaded video filename/topic so uploaded videos never reuse demo captions
+        function buildDynamicScriptForUploadedVideo(baseName, clipNumber, totalClips) {
+            const cleanTopic = baseName
+                .replace(/[_-]+/g, ' ')
+                .replace(/\b(mp4|mov|webm|1080p|720p|4k|hd|final|edit)\b/gi, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toUpperCase() || "YOUR VIDEO";
+
+            const templates = [
+                [
+                    `PART ${clipNumber}: ${cleanTopic}`,
+                    "PAY CLOSE ATTENTION TO THIS MOMENT",
+                    "MOST PEOPLE MISS THIS KEY DETAIL",
+                    "HERE IS HOW IT ACTUALLY WORKS",
+                    "WATCH THE FULL BREAKDOWN RIGHT NOW",
+                    "SAVE THIS CLIP FOR LATER"
+                ],
+                [
+                    `HIGHLIGHT ${clipNumber} — ${cleanTopic}`,
+                    "THIS CHANGES EVERYTHING YOU THOUGHT",
+                    "STEP BY STEP IN REAL TIME",
+                    "NOTICE THE DIFFERENCE RIGHT HERE",
+                    "TRY THIS ON YOUR NEXT PROJECT",
+                    "FOLLOW FOR PART " + (clipNumber < totalClips ? clipNumber + 1 : 1)
+                ],
+                [
+                    `KEY TAKEAWAY #${clipNumber}: ${cleanTopic}`,
+                    "DO NOT SKIP PAST THIS PART",
+                    "THE RESULTS SPEAK FOR THEMSELVES",
+                    "SIMPLE EXECUTION ALWAYS WINS",
+                    "SHARE THIS WITH SOMEONE WHO NEEDS IT"
+                ],
+                [
+                    `DEEP DIVE ${clipNumber}: ${cleanTopic}`,
+                    "HERE IS THE REAL STORY BEHIND IT",
+                    "EVERY SECOND MATTERS IN THIS CLIP",
+                    "KEEP WATCHING UNTIL THE END",
+                    "DROP YOUR THOUGHTS BELOW"
+                ]
+            ];
+            return templates[(clipNumber - 1) % templates.length];
         }
 
         function handleFileUpload(event) {
@@ -337,33 +500,126 @@
             ensureAudioGraph();
             const fileURL = URL.createObjectURL(file);
             hiddenVideo.src = fileURL;
-            hiddenVideo.muted = false; // Must stay false so Web Audio receives raw audio signal; previewGainNode controls speaker volume
+            hiddenVideo.muted = false;
             hiddenVideo.loop = true;
 
             hiddenVideo.onloadedmetadata = () => {
                 appState.hasUploadedVideo = true;
-                const dur = Math.max(15, Math.floor(hiddenVideo.duration));
-                
+                const dur = Math.max(10, Math.floor(hiddenVideo.duration));
+                const cleanName = file.name.replace(/\.[^/.]+$/, "");
+                const sample = sampleVideos[appState.selectedSampleIndex];
+
+                sample.title = cleanName;
+                sample.duration = dur;
+
                 const maxStart = Math.max(0, dur - appState.targetDuration);
                 const step = maxStart > 0 ? Math.floor(maxStart / 3) : 0;
 
-                sampleVideos[appState.selectedSampleIndex].title = file.name.replace(/\.[^/.]+$/, "");
-                sampleVideos[appState.selectedSampleIndex].duration = dur;
-                sampleVideos[appState.selectedSampleIndex].clips.forEach((c, idx) => {
+                sample.clips.forEach((c, idx) => {
                     c.start = Math.min(idx * step, maxStart);
+                    c.title = `${cleanName} — Clip ${idx + 1}`;
+                    // Generate fresh script specific to this uploaded video and clip number
+                    c.script = buildDynamicScriptForUploadedVideo(cleanName, idx + 1, sample.clips.length);
                 });
 
                 document.getElementById('uploadedFileName').innerText = file.name;
-                document.getElementById('sourceTypeBadge').innerText = 'LOCAL VIDEO + AUDIO';
-                document.getElementById('sourceTypeBadge').className = 'text-emerald-400 font-mono text-[10px] font-bold';
-                
+                const badge = document.getElementById('headerStatusBadge');
+                if (badge) {
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${file.name}`;
+                }
+
                 hiddenVideo.currentTime = 0;
                 hiddenVideo.play();
                 appState.isPlaying = true;
+                appState.activeClipIndex = 0;
                 updatePlayButtonUI();
+                syncScriptEditorFromActiveClip();
                 updateUI();
-                openToast("Video & Audio Loaded", `Duration: ${formatSecs(dur)} • Ready for MP4 export`, "success");
+                openToast("HD Video Loaded", "Custom script generated — edit lines anytime below preview");
             };
+        }
+
+        // Optional live speech-to-text transcription from microphone/speaker audio
+        let recognitionInstance = null;
+        function toggleLiveSpeechTranscribe() {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                openToast("Not Supported", "Speech recognition unavailable in this browser; edit script manually.");
+                return;
+            }
+
+            const btn = document.getElementById('liveTranscribeBtn');
+
+            if (appState.isListeningSpeech && recognitionInstance) {
+                appState.isListeningSpeech = false;
+                recognitionInstance.stop();
+                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i><span>Auto-Listen</span>`;
+                lucide.createIcons();
+                return;
+            }
+
+            recognitionInstance = new SpeechRec();
+            recognitionInstance.continuous = true;
+            recognitionInstance.interimResults = false;
+            recognitionInstance.lang = 'en-US';
+
+            const capturedLines = [];
+            recognitionInstance.onresult = (event) => {
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) {
+                        const phrase = event.results[i][0].transcript.trim().toUpperCase();
+                        if (phrase) {
+                            capturedLines.push(phrase);
+                            const sample = sampleVideos[appState.selectedSampleIndex];
+                            sample.clips[appState.activeClipIndex].script = [...capturedLines];
+                            syncScriptEditorFromActiveClip();
+                        }
+                    }
+                }
+            };
+
+            recognitionInstance.onerror = () => {
+                appState.isListeningSpeech = false;
+                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3 text-emerald-400"></i><span>Auto-Listen</span>`;
+                lucide.createIcons();
+            };
+
+            appState.isListeningSpeech = true;
+            // Unmute preview so mic can hear audio if playing on speaker
+            if (appState.isPreviewMuted) togglePreviewMute();
+            recognitionInstance.start();
+            btn.innerHTML = `<i data-lucide="radio" class="w-3 h-3 text-red-400 animate-pulse"></i><span>Listening...</span>`;
+            lucide.createIcons();
+            openToast("Auto-Listen Active", "Transcribing spoken audio into clip captions...");
+        }
+
+        function regenerateScriptFromTitle() {
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const clip = sample.clips[appState.activeClipIndex];
+            clip.script = buildDynamicScriptForUploadedVideo(sample.title, appState.activeClipIndex + 1, sample.clips.length);
+            syncScriptEditorFromActiveClip();
+            openToast("Script Updated", `Generated fresh caption lines for Clip ${appState.activeClipIndex + 1}`);
+        }
+
+        function syncScriptEditorFromActiveClip() {
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const clip = sample.clips[appState.activeClipIndex];
+            const textarea = document.getElementById('clipScriptInput');
+            if (textarea && clip) {
+                textarea.value = clip.script.join('\n');
+                document.getElementById('lineCountBadge').innerText = `${clip.script.length} lines`;
+            }
+        }
+
+        function onScriptManualEdit() {
+            const textarea = document.getElementById('clipScriptInput');
+            const lines = textarea.value
+                .split('\n')
+                .map(l => l.trim())
+                .filter(l => l.length > 0);
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            sample.clips[appState.activeClipIndex].script = lines.length > 0 ? lines : [""];
+            document.getElementById('lineCountBadge').innerText = `${lines.length} lines`;
         }
 
         function loadSampleVideo(index) {
@@ -371,11 +627,26 @@
             hiddenVideo.pause();
             hiddenVideo.removeAttribute('src');
             appState.selectedSampleIndex = index;
+            appState.activeClipIndex = 0;
             appState.simulatedTicker = 0;
-            document.getElementById('sourceTypeBadge').innerText = 'SAMPLE STREAM';
-            document.getElementById('sourceTypeBadge').className = 'text-amber-400 font-mono text-[10px]';
+
+            [0, 1].forEach(i => {
+                const btn = document.getElementById(`sampleBtn-${i}`);
+                if (btn) {
+                    btn.className = i === index
+                        ? 'py-2 px-2.5 rounded-lg border border-accent bg-accent/10 text-left transition'
+                        : 'py-2 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-900 text-left transition';
+                }
+            });
+
+            document.getElementById('uploadedFileName').innerText = 'Built-in Demo';
+            const badge = document.getElementById('headerStatusBadge');
+            if (badge) {
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Sample Stream`;
+            }
+
+            syncScriptEditorFromActiveClip();
             updateUI();
-            openToast("Sample Loaded", sampleVideos[index].title, "info");
         }
 
         function setClipLength(seconds) {
@@ -384,8 +655,8 @@
                 const btn = document.getElementById(`dur-${sec}`);
                 if (btn) {
                     btn.className = sec === seconds
-                        ? 'py-1.5 rounded-lg border border-brandCyan/50 bg-brandCyan/10 text-white font-mono font-bold text-xs transition'
-                        : 'py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition';
+                        ? 'py-1.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition'
+                        : 'py-1.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 hover:text-white transition';
                 }
             });
 
@@ -397,7 +668,6 @@
             });
 
             renderClipCards();
-            openToast("Length Updated", `Clips locked to ${seconds}s MP4`, "info");
         }
 
         function setAspectRatio(ratio) {
@@ -406,15 +676,28 @@
                 const btn = document.getElementById(`ratio-${r.replace(':', '-')}`);
                 if (btn) {
                     btn.className = r === ratio
-                        ? 'p-2.5 rounded-xl border border-brandCyan bg-brandCyan/15 text-left transition'
-                        : 'p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition';
+                        ? 'p-2 rounded-lg border border-accent bg-accent/15 text-left transition'
+                        : 'p-2 rounded-lg border border-zinc-800 bg-zinc-900/50 text-left transition';
                 }
             });
             setupCanvasDimensions();
             renderClipCards();
         }
 
-        function updateCaptionRender() {
+        function setQualityPreset(preset) {
+            appState.qualityPreset = preset;
+            ['1080p', '720p'].forEach(p => {
+                const btn = document.getElementById(`qual-${p}`);
+                if (btn) {
+                    btn.className = p === preset
+                        ? 'py-1.5 px-2.5 rounded-lg border border-accent bg-accent/15 text-xs font-mono font-semibold text-white transition'
+                        : 'py-1.5 px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/50 text-xs font-mono text-zinc-400 transition';
+                }
+            });
+            setupCanvasDimensions();
+        }
+
+        function updateCaptionStyle() {
             appState.captionStyle = document.getElementById('captionStyleSelect').value;
         }
 
@@ -422,7 +705,9 @@
             appState.activeClipIndex = index;
             const sample = sampleVideos[appState.selectedSampleIndex];
             const clip = sample.clips[index];
-            
+
+            document.getElementById('previewTitle').innerText = clip.title;
+
             if (appState.hasUploadedVideo) {
                 ensureAudioGraph();
                 hiddenVideo.currentTime = clip.start;
@@ -432,6 +717,7 @@
             }
             appState.isPlaying = true;
             updatePlayButtonUI();
+            syncScriptEditorFromActiveClip();
             renderClipCards();
         }
 
@@ -447,34 +733,54 @@
         function updatePlayButtonUI() {
             const icon = document.getElementById('playPauseIcon');
             if (icon) {
-                icon.innerHTML = appState.isPlaying ? '<i data-lucide="pause" class="w-4 h-4"></i>' : '<i data-lucide="play" class="w-4 h-4"></i>';
+                icon.innerHTML = appState.isPlaying
+                    ? '<i data-lucide="pause" class="w-3.5 h-3.5"></i>'
+                    : '<i data-lucide="play" class="w-3.5 h-3.5"></i>';
                 lucide.createIcons();
             }
         }
 
         function scrubTime(val) {
             const sample = sampleVideos[appState.selectedSampleIndex];
-            const targetTime = (val / 100) * sample.duration;
+            const clip = sample.clips[appState.activeClipIndex];
+            const clipOffset = (val / 100) * appState.targetDuration;
+            const targetTime = clip.start + clipOffset;
+
             if (appState.hasUploadedVideo) {
-                hiddenVideo.currentTime = targetTime;
+                hiddenVideo.currentTime = targetTime % Math.max(1, sample.duration);
             } else {
                 appState.simulatedTicker = targetTime;
             }
         }
 
         function formatSecs(sec) {
-            const mins = Math.floor(sec / 60);
-            const secs = Math.floor(sec % 60);
+            const s = Math.max(0, Math.floor(sec));
+            const mins = Math.floor(s / 60);
+            const secs = s % 60;
             return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
         }
 
         function setupCanvasDimensions() {
             const canvas = document.getElementById('studioCanvas');
             if (!canvas) return;
-            if (appState.aspectRatio === '9:16') { canvas.width = 540; canvas.height = 960; }
-            else if (appState.aspectRatio === '1:1') { canvas.width = 720; canvas.height = 720; }
-            else if (appState.aspectRatio === '4:5') { canvas.width = 640; canvas.height = 800; }
-            else { canvas.width = 960; canvas.height = 540; }
+            const is1080 = appState.qualityPreset === '1080p';
+
+            if (appState.aspectRatio === '9:16') {
+                canvas.width = is1080 ? 1080 : 720;
+                canvas.height = is1080 ? 1920 : 1280;
+            } else if (appState.aspectRatio === '1:1') {
+                canvas.width = is1080 ? 1080 : 720;
+                canvas.height = is1080 ? 1080 : 720;
+            } else if (appState.aspectRatio === '4:5') {
+                canvas.width = is1080 ? 1080 : 720;
+                canvas.height = is1080 ? 1350 : 900;
+            } else {
+                canvas.width = is1080 ? 1920 : 1280;
+                canvas.height = is1080 ? 1080 : 720;
+            }
+
+            const pill = document.getElementById('resolutionPill');
+            if (pill) pill.innerText = `${canvas.width}×${canvas.height}`;
         }
 
         function renderClipCards() {
@@ -484,23 +790,26 @@
 
             sample.clips.forEach((clip, idx) => {
                 const isSelected = idx === appState.activeClipIndex;
-                const borderClass = isSelected ? 'border-2 border-brandCyan' : 'border border-white/10 hover:border-white/20';
-                
+                const borderClass = isSelected
+                    ? 'border-accent bg-[#16161D]'
+                    : 'border-[#27272A] hover:border-zinc-700 bg-[#111114]';
+
                 const card = document.createElement('div');
-                card.className = `glass-panel p-3.5 rounded-2xl flex flex-col gap-2.5 ${borderClass} cursor-pointer transition`;
+                card.className = `rounded-xl p-3.5 border ${borderClass} flex flex-col gap-2.5 cursor-pointer transition`;
                 card.onclick = () => selectClip(idx);
 
                 card.innerHTML = `
-                    <div class="flex items-center justify-between">
-                        <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded">${clip.score}/100 Viral</span>
-                        <span class="text-xs font-mono text-slate-400">${formatSecs(clip.start)} - ${formatSecs(clip.start + appState.targetDuration)}</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">${clip.score}% Viral</span>
+                        <span class="text-[11px] font-mono text-zinc-500">${formatSecs(clip.start)} – ${formatSecs(clip.start + appState.targetDuration)}</span>
                     </div>
-                    <p class="font-display font-bold text-xs text-white leading-snug">${clip.title}</p>
-                    <div class="flex items-center justify-between pt-2 border-t border-white/5">
-                        <span class="text-[10px] font-mono text-slate-400">${appState.aspectRatio} • ${appState.targetDuration}s MP4</span>
-                        <button onclick="event.stopPropagation(); exportNativeMP4(${idx});" class="text-[11px] font-mono font-bold bg-brandCyan hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg shadow-md transition flex items-center gap-1.5 cursor-pointer">
+                    <p class="text-xs font-semibold text-white leading-snug">${clip.title}</p>
+                    <p class="text-[11px] font-mono text-zinc-400 truncate">"${clip.script[0] || ''}"</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+                        <span class="text-[10px] font-mono text-zinc-500">${appState.aspectRatio} • ${appState.targetDuration}s • ${appState.qualityPreset}</span>
+                        <button onclick="event.stopPropagation(); exportNativeMP4(${idx});" class="text-xs font-medium bg-accent hover:bg-accentHover text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
                             <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                            <span>Download MP4</span>
+                            <span>Export HD</span>
                         </button>
                     </div>
                 `;
@@ -511,19 +820,25 @@
 
         function updateUI() {
             const sample = sampleVideos[appState.selectedSampleIndex];
-            document.getElementById('previewTitle').innerText = sample.title;
+            const clip = sample.clips[appState.activeClipIndex];
+            document.getElementById('previewTitle').innerText = clip ? clip.title : sample.title;
             setupCanvasDimensions();
             renderClipCards();
         }
 
-        function drawCurrentFrame(now, dt) {
+        // --- HIGH-DEFINITION CANVAS RENDERER WITH RELATIVE TIMELINE CAPTIONS ---
+        function drawCurrentFrame(now, dt, forcedClipElapsedSec = null) {
             const canvas = document.getElementById('studioCanvas');
             const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
             const sample = sampleVideos[appState.selectedSampleIndex];
+            const activeClip = sample.clips[appState.activeClipIndex] || sample.clips[0];
             const w = canvas.width;
             const h = canvas.height;
 
-            ctx.fillStyle = '#0D090E';
+            ctx.fillStyle = '#09090B';
             ctx.fillRect(0, 0, w, h);
 
             let currentTimeSec = 0;
@@ -552,21 +867,25 @@
                 }
                 ctx.drawImage(hiddenVideo, sx, sy, sw, sh, 0, 0, w, h);
             } else {
-                if (appState.isPlaying) {
+                if (appState.isPlaying && forcedClipElapsedSec === null) {
                     appState.simulatedTicker += dt;
-                    if (appState.simulatedTicker > sample.duration) appState.simulatedTicker = 0;
+                    if (appState.simulatedTicker >= activeClip.start + appState.targetDuration) {
+                        appState.simulatedTicker = activeClip.start;
+                    }
                 }
-                currentTimeSec = appState.simulatedTicker;
+                currentTimeSec = forcedClipElapsedSec !== null
+                    ? activeClip.start + forcedClipElapsedSec
+                    : appState.simulatedTicker;
 
                 const grad = ctx.createLinearGradient(0, 0, w, h);
-                grad.addColorStop(0, '#140D1B');
-                grad.addColorStop(1, '#231333');
+                grad.addColorStop(0, '#111118');
+                grad.addColorStop(1, '#1E1B4B');
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, w, h);
 
                 const cx = w / 2;
                 const cy = h / 2;
-                const pulse = 1 + Math.sin(now * 0.004) * 0.03;
+                const pulse = 1 + Math.sin(now * 0.003) * 0.025;
 
                 ctx.save();
                 ctx.translate(cx, cy);
@@ -574,97 +893,136 @@
                 ctx.translate(-cx, -cy);
 
                 ctx.beginPath();
-                ctx.arc(cx, cy - h * 0.05, Math.min(w, h) * 0.22, 0, Math.PI * 2);
-                ctx.fillStyle = '#3B1E54';
+                ctx.arc(cx, cy - h * 0.05, Math.min(w, h) * 0.21, 0, Math.PI * 2);
+                ctx.fillStyle = '#312E81';
                 ctx.fill();
 
-                ctx.fillStyle = '#241236';
-                ctx.fillRect(cx - w * 0.28, cy + h * 0.12, w * 0.56, h * 0.4);
+                ctx.fillStyle = '#1E1B4B';
+                ctx.fillRect(cx - w * 0.26, cy + h * 0.12, w * 0.52, h * 0.38);
 
                 ctx.beginPath();
-                ctx.ellipse(cx, cy - h * 0.06, Math.min(w, h) * 0.09, Math.min(w, h) * 0.11, 0, 0, Math.PI * 2);
-                ctx.fillStyle = '#FCD5CE';
+                ctx.ellipse(cx, cy - h * 0.06, Math.min(w, h) * 0.085, Math.min(w, h) * 0.105, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#FDE68A';
                 ctx.fill();
 
-                const boxSize = Math.min(w, h) * 0.34;
+                const boxSize = Math.min(w, h) * 0.32;
                 ctx.strokeStyle = '#10B981';
-                ctx.lineWidth = 4;
+                ctx.lineWidth = Math.max(4, w * 0.005);
                 ctx.strokeRect(cx - boxSize / 2, cy - boxSize * 0.65, boxSize, boxSize * 1.1);
                 ctx.restore();
             }
 
-            // Burned-In Dynamic Captions
-            const words = sample.captions;
-            const captionText = words[Math.floor(currentTimeSec * 1.2) % words.length];
-            drawBurnedCaption(ctx, captionText, w, h);
+            // Compute elapsed time strictly relative to the active clip so every line in the script advances across the clip!
+            let clipElapsedSec = forcedClipElapsedSec !== null
+                ? forcedClipElapsedSec
+                : (currentTimeSec - activeClip.start);
 
-            // Live Timestamp Overlay
-            ctx.save();
-            ctx.font = '700 18px "JetBrains Mono", monospace';
-            ctx.fillStyle = 'rgba(0,0,0,0.6)';
-            ctx.fillRect(16, 16, 110, 30);
-            ctx.fillStyle = '#10B981';
-            ctx.fillText(formatSecs(currentTimeSec), 26, 37);
-            ctx.restore();
+            if (clipElapsedSec < 0 || clipElapsedSec > appState.targetDuration) {
+                clipElapsedSec = Math.abs(clipElapsedSec) % appState.targetDuration;
+            }
 
+            // Map clipElapsedSec proportionally across all script lines (with automatic word-wrapping)
+            const lines = activeClip.script && activeClip.script.length > 0 ? activeClip.script : [];
+            if (lines.length > 0 && appState.captionStyle !== 'off') {
+                const progressRatio = Math.min(0.9999, clipElapsedSec / Math.max(1, appState.targetDuration));
+                const lineIndex = Math.floor(progressRatio * lines.length);
+                const activeLine = lines[lineIndex];
+                drawWrappedCaption(ctx, activeLine, w, h);
+            }
+
+            // Update Scrubber UI
             const scr = document.getElementById('timelineScrubber');
             const tc = document.getElementById('timecode');
-            if (scr) scr.value = (currentTimeSec / sample.duration) * 100;
-            if (tc) tc.innerText = `${formatSecs(currentTimeSec)} / ${formatSecs(sample.duration)}`;
+            if (scr) scr.value = Math.min(100, (clipElapsedSec / appState.targetDuration) * 100);
+            if (tc) tc.innerText = `${formatSecs(clipElapsedSec)} / ${formatSecs(appState.targetDuration)}`;
         }
 
         let lastFrameTime = performance.now();
         function renderLoop(now) {
             const dt = (now - lastFrameTime) / 1000;
             lastFrameTime = now;
-            drawCurrentFrame(now, dt);
+            if (!appState.isRendering) {
+                drawCurrentFrame(now, dt, null);
+            }
             requestAnimationFrame(renderLoop);
         }
 
-        function drawBurnedCaption(ctx, text, w, h) {
+        // Multi-line wrapped HD caption renderer
+        function drawWrappedCaption(ctx, text, w, h) {
+            if (!text) return;
             ctx.save();
-            const fontSize = Math.floor(w * 0.068);
+            const fontSize = Math.floor(w * 0.056);
             ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
-            const yPos = h * 0.80;
+            // Wrap text cleanly so long phrases never clip off the edges of 9:16 video
+            const maxLineWidth = w * 0.84;
+            const words = text.split(' ');
+            const wrappedLines = [];
+            let currentLine = '';
 
-            if (appState.captionStyle === 'clean') {
-                const metrics = ctx.measureText(text);
-                const padX = 24;
-                const boxW = metrics.width + padX * 2;
-                const boxH = fontSize * 1.5;
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-                ctx.beginPath();
-                ctx.roundRect(w / 2 - boxW / 2, yPos - boxH / 2, boxW, boxH, 12);
-                ctx.fill();
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(text, w / 2, yPos);
-            } else if (appState.captionStyle === 'cyber') {
-                ctx.shadowColor = '#0EA5E9';
-                ctx.shadowBlur = 18;
-                ctx.fillStyle = '#38BDF8';
-                ctx.fillText(text, w / 2, yPos);
-            } else {
-                ctx.lineWidth = Math.max(6, fontSize * 0.16);
-                ctx.strokeStyle = '#000000';
-                ctx.strokeText(text, w / 2, yPos);
-                ctx.fillStyle = '#FACC15';
-                ctx.fillText(text, w / 2, yPos);
+            for (const word of words) {
+                const testLine = currentLine ? `${currentLine} ${word}` : word;
+                if (ctx.measureText(testLine).width > maxLineWidth && currentLine) {
+                    wrappedLines.push(currentLine);
+                    currentLine = word;
+                } else {
+                    currentLine = testLine;
+                }
             }
+            if (currentLine) wrappedLines.push(currentLine);
+
+            const lineHeight = fontSize * 1.25;
+            const totalBlockHeight = wrappedLines.length * lineHeight;
+            const startY = h * 0.78 - totalBlockHeight / 2 + lineHeight / 2;
+
+            wrappedLines.forEach((line, idx) => {
+                const y = startY + idx * lineHeight;
+
+                if (appState.captionStyle === 'clean') {
+                    const metrics = ctx.measureText(line);
+                    const padX = fontSize * 0.55;
+                    const boxW = metrics.width + padX * 2;
+                    const boxH = fontSize * 1.35;
+                    ctx.fillStyle = 'rgba(9, 9, 11, 0.82)';
+                    ctx.beginPath();
+                    ctx.roundRect(w / 2 - boxW / 2, y - boxH / 2, boxW, boxH, 14);
+                    ctx.fill();
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillText(line, w / 2, y);
+                } else if (appState.captionStyle === 'neon') {
+                    ctx.lineWidth = Math.max(6, fontSize * 0.14);
+                    ctx.strokeStyle = '#09090B';
+                    ctx.strokeText(line, w / 2, y);
+                    ctx.shadowColor = '#38BDF8';
+                    ctx.shadowBlur = 22;
+                    ctx.fillStyle = '#7DD3FC';
+                    ctx.fillText(line, w / 2, y);
+                } else {
+                    // Bold Yellow Pop
+                    ctx.lineWidth = Math.max(8, fontSize * 0.18);
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = '#000000';
+                    ctx.strokeText(line, w / 2, y);
+                    ctx.fillStyle = '#FACC15';
+                    ctx.fillText(line, w / 2, y);
+                }
+            });
+
             ctx.restore();
         }
 
-        // --- HARDWARE-ACCELERATED H.264 + AAC AUDIO MP4 EXPORTER ---
+        // --- 1080p HD H.264 + AAC AUDIO MP4 EXPORTER ---
         async function exportNativeMP4(clipIndex) {
             if (appState.isRendering) return;
 
             if (typeof VideoEncoder === 'undefined' || typeof Mp4Muxer === 'undefined') {
-                openToast("WebCodecs Unavailable", "Your browser doesn't support native MP4 encoding.", "info");
+                openToast("Unavailable", "Native MP4 encoding is not supported in this browser.");
                 return;
             }
 
+            selectClip(clipIndex);
             appState.isRendering = true;
             appState.cancelRequested = false;
 
@@ -672,9 +1030,10 @@
             const sample = sampleVideos[appState.selectedSampleIndex];
             const clip = sample.clips[clipIndex];
             const targetDurationSec = appState.targetDuration;
-            const fps = 25;
+            const fps = 30;
             const totalFrames = targetDurationSec * fps;
             const frameDurationMicros = Math.round(1_000_000 / fps);
+            const targetBitrate = appState.qualityPreset === '1080p' ? 8_000_000 : 4_500_000;
 
             if (appState.hasUploadedVideo) {
                 ensureAudioGraph();
@@ -693,6 +1052,8 @@
             const bar = document.getElementById('renderProgressBar');
             const pctText = document.getElementById('renderPercentText');
             const timeText = document.getElementById('renderTimeProgress');
+            document.getElementById('renderResolutionLabel').innerText =
+                `${canvas.width}×${canvas.height} • ${appState.qualityPreset === '1080p' ? '8 Mbps' : '4.5 Mbps'} H.264 + AAC`;
             bar.style.width = '0%';
             pctText.innerText = '0%';
             timeText.innerText = `00:00 / ${formatSecs(targetDurationSec)}`;
@@ -704,7 +1065,6 @@
             let silentSink = null;
 
             try {
-                // Determine whether browser supports AAC AudioEncoder
                 const canEncodeAudio = appState.hasUploadedVideo && typeof AudioEncoder !== 'undefined' && sharedAudioCtx;
                 const sampleRate = sharedAudioCtx ? sharedAudioCtx.sampleRate : 48000;
                 const numberOfChannels = 2;
@@ -734,15 +1094,17 @@
                     error: (e) => console.error('VideoEncoder error:', e)
                 });
 
+                // H.264 High Profile Level 4.2 supports full 1080p 30fps/60fps
+                const codecString = appState.qualityPreset === '1080p' ? 'avc1.64002a' : 'avc1.4d001f';
+
                 videoEncoder.configure({
-                    codec: 'avc1.42001f',
+                    codec: codecString,
                     width: canvas.width,
                     height: canvas.height,
-                    bitrate: 3_500_000,
+                    bitrate: targetBitrate,
                     framerate: fps
                 });
 
-                // Attach real-time PCM Audio tap to encode AAC chunks in sync with video
                 let audioSampleOffset = 0;
                 if (canEncodeAudio) {
                     audioEncoder = new AudioEncoder({
@@ -751,16 +1113,15 @@
                     });
 
                     audioEncoder.configure({
-                        codec: 'mp4a.40.2', // Standard AAC-LC supported by all Android & iOS galleries
+                        codec: 'mp4a.40.2',
                         sampleRate: sampleRate,
                         numberOfChannels: numberOfChannels,
-                        bitrate: 128_000
+                        bitrate: 192_000
                     });
 
-                    // Capture raw stereo PCM frames via ScriptProcessorNode
                     audioProcessor = sharedAudioCtx.createScriptProcessor(4096, numberOfChannels, numberOfChannels);
                     silentSink = sharedAudioCtx.createGain();
-                    silentSink.gain.value = 0; // Prevents double-playback echo
+                    silentSink.gain.value = 0;
 
                     audioProcessor.onaudioprocess = (audioEvent) => {
                         if (!appState.isRendering || appState.cancelRequested || !audioEncoder || audioEncoder.state !== 'configured') return;
@@ -806,25 +1167,27 @@
                         await new Promise(r => setTimeout(r, targetElapsedMs - actualElapsedMs));
                     }
 
+                    // Draw exact frame synced to clip elapsed time so every script line appears in order
+                    const clipElapsedSec = frameIdx / fps;
+                    drawCurrentFrame(performance.now(), 1 / fps, clipElapsedSec);
+
                     const timestampMicros = frameIdx * frameDurationMicros;
                     const frame = new VideoFrame(canvas, {
                         timestamp: timestampMicros,
                         duration: frameDurationMicros
                     });
 
-                    videoEncoder.encode(frame, { keyFrame: frameIdx % 50 === 0 });
+                    videoEncoder.encode(frame, { keyFrame: frameIdx % 60 === 0 });
                     frame.close();
 
-                    if (frameIdx % 5 === 0) {
-                        const elapsedSec = frameIdx / fps;
+                    if (frameIdx % 6 === 0) {
                         const pct = Math.min(100, Math.round((frameIdx / totalFrames) * 100));
                         bar.style.width = `${pct}%`;
                         pctText.innerText = `${pct}%`;
-                        timeText.innerText = `${formatSecs(elapsedSec)} / ${formatSecs(targetDurationSec)}`;
+                        timeText.innerText = `${formatSecs(clipElapsedSec)} / ${formatSecs(targetDurationSec)}`;
                     }
                 }
 
-                // Disconnect audio tap cleanly before flushing encoders
                 if (audioProcessor) {
                     mediaElementSource.disconnect(audioProcessor);
                     audioProcessor.disconnect();
@@ -846,7 +1209,7 @@
                     const url = URL.createObjectURL(blob);
 
                     const safeTitle = clip.title.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-                    const fileName = `${safeTitle}_${targetDurationSec}s_audio.mp4`;
+                    const fileName = `${safeTitle}_${appState.qualityPreset}_${targetDurationSec}s.mp4`;
 
                     const a = document.createElement('a');
                     a.href = url;
@@ -856,11 +1219,11 @@
                     document.body.removeChild(a);
                     setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-                    openToast("MP4 + Audio Saved!", `Saved ${fileName} to your Gallery`, "success");
+                    openToast("1080p HD Exported", `Saved ${fileName} to your Gallery`);
                 }
             } catch (err) {
                 console.error(err);
-                openToast("Encoding Error", "Audio/video encoding failed on this device.", "info");
+                openToast("Export Failed", "Try switching to 720p Fast mode if your GPU hit a memory limit.");
             } finally {
                 appState.isRendering = false;
                 modal.classList.add('hidden');
@@ -870,31 +1233,25 @@
 
         function cancelRender() {
             appState.cancelRequested = true;
-            openToast("Cancelled", "MP4 export stopped", "info");
-        }
-
-        function runAutoPipeline() {
-            openToast("Audio + MP4 Ready", `Tap Download MP4 on any ${appState.targetDuration}s clip`, "success");
+            openToast("Export Cancelled", "Stopped rendering");
         }
 
         let toastTimeout;
-        function openToast(title, message, type = 'info') {
+        function openToast(title, message) {
             const toast = document.getElementById('toast');
             document.getElementById('toastTitle').textContent = title;
             document.getElementById('toastMessage').textContent = message;
-            document.getElementById('toastIcon').className = type === 'success'
-                ? 'w-2.5 h-2.5 rounded-full bg-emerald-400'
-                : 'w-2.5 h-2.5 rounded-full bg-brandCyan';
 
-            toast.classList.remove('-translate-y-24', 'opacity-0');
+            toast.classList.remove('translate-y-20', 'opacity-0');
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
-                toast.classList.add('-translate-y-24', 'opacity-0');
+                toast.classList.add('translate-y-20', 'opacity-0');
             }, 3500);
         }
 
         window.onload = () => {
             lucide.createIcons();
+            syncScriptEditorFromActiveClip();
             updateUI();
             requestAnimationFrame(renderLoop);
         };
