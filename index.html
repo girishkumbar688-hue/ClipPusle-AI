@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>CutFrame Mobile NLE — AI Transcribe & HD MP4 Clipper</title>
+    <title>CutFrame Studio — Crash-Free Mobile NLE & Caption Sync</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -33,8 +33,6 @@
     <style>
         * { -webkit-tap-highlight-color: transparent; }
         body { background-color: #09090B; color: #F4F4F5; font-family: 'Inter', sans-serif; overscroll-behavior-y: none; }
-        
-        /* Custom Dual-Handle / Precision Range Slider */
         input[type="range"] { -webkit-appearance: none; background: transparent; }
         input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: #27272A; border-radius: 999px; }
         input[type="range"]::-webkit-slider-thumb {
@@ -42,8 +40,6 @@
             background: #3B82F6; border: 3px solid #FFFFFF; margin-top: -7px;
             box-shadow: 0 2px 6px rgba(0,0,0,0.6); cursor: pointer;
         }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden select-none">
@@ -53,7 +49,7 @@
     <!-- Toast Notification -->
     <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 transform -translate-y-24 opacity-0 transition-all duration-200 pointer-events-none w-[90%] max-w-sm">
         <div class="bg-bgElevated border border-zinc-700 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5">
-            <span id="toastDot" class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+            <span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
             <p id="toastText" class="text-xs font-medium text-white truncate"></p>
         </div>
     </div>
@@ -64,7 +60,7 @@
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                        <i data-lucide="cpu" class="w-5 h-5 animate-spin"></i>
+                        <i data-lucide="film" class="w-5 h-5 animate-pulse"></i>
                     </div>
                     <div>
                         <h3 class="text-sm font-bold text-white">Encoding HD MP4</h3>
@@ -94,7 +90,7 @@
         <div class="flex items-center gap-2">
             <div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center font-display font-extrabold text-xs text-white">CF</div>
             <span class="font-display font-bold text-sm tracking-tight text-white">CutFrame</span>
-            <span id="resTag" class="text-[10px] font-mono bg-zinc-900 text-zinc-400 border border-zinc-800 px-1.5 py-0.5 rounded">9:16 HD</span>
+            <span id="resTag" class="text-[10px] font-mono bg-zinc-900 text-zinc-400 border border-zinc-800 px-1.5 py-0.5 rounded">9:16 1080p</span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -106,14 +102,14 @@
         </div>
     </header>
 
-    <!-- MAIN RESPONSIVE WORKSPACE (Split into Top Monitor + Bottom Dock on Mobile, Side-by-Side on Desktop) -->
+    <!-- MAIN RESPONSIVE WORKSPACE -->
     <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
 
         <!-- TOP / LEFT: VIDEO MONITOR & TIMELINE -->
         <div class="flex flex-col lg:w-7/12 bg-black border-b lg:border-b-0 lg:border-r border-borderCol shrink-0">
             
             <!-- Canvas Stage -->
-            <div class="relative w-full h-[36vh] sm:h-[44vh] lg:flex-1 flex items-center justify-center bg-[#050507] overflow-hidden p-2">
+            <div class="relative w-full h-[35vh] sm:h-[44vh] lg:flex-1 flex items-center justify-center bg-[#050507] overflow-hidden p-2">
                 <canvas id="previewCanvas" class="max-h-full max-w-full object-contain rounded shadow-2xl"></canvas>
 
                 <!-- Empty State -->
@@ -122,7 +118,7 @@
                         <i data-lucide="video" class="w-6 h-6"></i>
                     </div>
                     <h2 class="text-sm font-bold text-white mb-1">Import a Video to Start</h2>
-                    <p class="text-xs text-zinc-400 max-w-xs mb-4">Trim clips, auto-transcribe speech with AI, reframe aspect ratios, and export 1080p MP4s.</p>
+                    <p class="text-xs text-zinc-400 max-w-xs mb-4">Trim clips, sync captions to speech, reframe aspect ratios, and export 1080p MP4s.</p>
                     <label class="cursor-pointer bg-primary hover:bg-primaryDark text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 transition">
                         <i data-lucide="upload" class="w-4 h-4"></i>
                         <span>Choose Video from Device</span>
@@ -171,7 +167,7 @@
         <!-- BOTTOM / RIGHT: TABBED EDITING WORKSPACE -->
         <div class="flex-1 lg:w-5/12 flex flex-col bg-bgMain overflow-hidden">
             
-            <!-- Mobile/Desktop Tool Tabs -->
+            <!-- Tool Tabs -->
             <div class="grid grid-cols-3 bg-bgCard border-b border-borderCol shrink-0">
                 <button onclick="switchTab('frame')" id="tabBtn-frame" class="py-2.5 text-xs font-semibold text-primary border-b-2 border-primary flex items-center justify-center gap-1.5 transition">
                     <i data-lucide="crop" class="w-3.5 h-3.5"></i>
@@ -179,7 +175,7 @@
                 </button>
                 <button onclick="switchTab('captions')" id="tabBtn-captions" class="py-2.5 text-xs font-semibold text-zinc-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
                     <i data-lucide="subtitles" class="w-3.5 h-3.5"></i>
-                    <span>AI Captions</span>
+                    <span>Captions</span>
                 </button>
                 <button onclick="switchTab('export')" id="tabBtn-export" class="py-2.5 text-xs font-semibold text-zinc-400 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -243,28 +239,44 @@
                     </div>
                 </div>
 
-                <!-- TAB 2: AI WHISPER CAPTIONS & .SRT -->
-                <div id="tab-captions" class="hidden space-y-3">
-                    <!-- AI Auto-Transcribe Banner -->
+                <!-- TAB 2: CRASH-FREE SCRIPT, LIVE LISTEN & .SRT CAPTIONS -->
+                <div id="tab-captions" class="hidden space-y-3 select-text">
+                    
+                    <!-- Lightweight Speech / Script Input Card -->
                     <div class="bg-bgCard border border-borderCol rounded-xl p-3.5 flex flex-col gap-2.5">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
-                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
-                                    On-Device Whisper AI
-                                </h3>
-                                <p id="aiStatusText" class="text-[11px] text-zinc-400">Extracts exact timestamps from video audio</p>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-white">Script & Speech Sync</span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="toggleSpeechListen()" id="listenBtn" class="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                                    <i data-lucide="mic" class="w-3 h-3"></i>
+                                    <span>Auto-Listen</span>
+                                </button>
+                                <label class="cursor-pointer bg-bgElevated hover:bg-zinc-800 border border-borderCol text-zinc-200 text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1">
+                                    <i data-lucide="file-text" class="w-3 h-3 text-primary"></i>
+                                    <span>.SRT</span>
+                                    <input type="file" accept=".srt,.vtt,.txt" class="hidden" onchange="importSrt(event)">
+                                </label>
                             </div>
-                            <button onclick="runWhisperAI()" id="aiTranscribeBtn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0">
-                                Auto-Transcribe
+                        </div>
+
+                        <textarea id="scriptTextarea" rows="3" placeholder="Paste your video script here (or tap Auto-Listen while playing)..." class="w-full bg-bgMain border border-borderCol focus:border-primary rounded-xl p-2.5 text-xs text-white placeholder-zinc-600 outline-none resize-none leading-relaxed"></textarea>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="loadScriptIntoCues()" class="py-2 px-3 rounded-lg bg-bgElevated hover:bg-zinc-800 border border-borderCol text-xs font-semibold text-white transition">
+                                Split Script into Cues
+                            </button>
+                            <button onclick="toggleTapSync()" id="tapSyncBtn" class="py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition">
+                                Start Tap-to-Sync
                             </button>
                         </div>
-                        <div id="aiProgressWrap" class="hidden w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
-                            <div id="aiProgressBar" class="bg-amber-400 h-full w-0 transition-all"></div>
-                        </div>
+
+                        <!-- Tap-to-Sync Stamp Button (Visible during active tap-sync) -->
+                        <button onclick="stampNextLine()" id="stampBtn" class="hidden w-full py-3 rounded-xl bg-emerald-600 active:bg-emerald-500 text-white font-bold text-sm shadow-lg transition">
+                            TAP HERE AS NEXT LINE STARTS (1 / 1)
+                        </button>
                     </div>
 
-                    <!-- Style & .SRT Controls -->
+                    <!-- Caption Style & Position -->
                     <div class="grid grid-cols-2 gap-2">
                         <select id="capStyle" onchange="state.capStyle = this.value" class="bg-bgCard border border-borderCol rounded-xl px-3 py-2 text-xs font-medium text-white outline-none">
                             <option value="karaoke">Yellow Word Pop</option>
@@ -273,25 +285,18 @@
                             <option value="off">Captions Off</option>
                         </select>
 
-                        <label class="cursor-pointer bg-bgCard hover:bg-bgElevated border border-borderCol rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5">
-                            <i data-lucide="file-text" class="w-3.5 h-3.5 text-primary"></i>
-                            <span>Import .SRT</span>
-                            <input type="file" accept=".srt,.vtt,.txt" class="hidden" onchange="importSrt(event)">
-                        </label>
-                    </div>
-
-                    <!-- Caption Position Slider -->
-                    <div class="bg-bgCard border border-borderCol rounded-xl px-3.5 py-2.5">
-                        <div class="flex justify-between text-xs font-mono mb-1">
-                            <span class="text-zinc-400">Caption Vertical Position</span>
-                            <span id="capYLabel" class="text-white">80%</span>
+                        <div class="bg-bgCard border border-borderCol rounded-xl px-3 py-1.5 flex flex-col justify-center">
+                            <div class="flex justify-between text-[10px] font-mono text-zinc-400">
+                                <span>Y-Pos</span>
+                                <span id="capYLabel" class="text-white">80%</span>
+                            </div>
+                            <input type="range" id="capYRange" min="15" max="90" value="80" oninput="state.capY = this.value/100; document.getElementById('capYLabel').innerText = this.value+'%'" class="w-full">
                         </div>
-                        <input type="range" id="capYRange" min="15" max="90" value="80" oninput="state.capY = this.value/100; document.getElementById('capYLabel').innerText = this.value+'%'" class="w-full">
                     </div>
 
                     <!-- Editable Cue List -->
                     <div id="cueContainer" class="space-y-2 pb-6">
-                        <p class="text-center text-xs text-zinc-500 py-6 font-mono">No captions yet. Tap "Auto-Transcribe" or import an .SRT file.</p>
+                        <p class="text-center text-xs text-zinc-500 py-4 font-mono">No cues yet. Paste a script, tap Auto-Listen, or import an .SRT file.</p>
                     </div>
                 </div>
 
@@ -330,16 +335,9 @@
         </div>
     </div>
 
-    <script type="module">
-        import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
-        env.allowLocalModels = false;
-        window.transformersPipeline = pipeline;
-    </script>
-
     <script>
         const state = {
             hasVideo: false,
-            file: null,
             duration: 0,
             inPt: 0,
             outPt: 0,
@@ -355,7 +353,10 @@
             capY: 0.80,
             cues: [], // { start, end, text }
             isExporting: false,
-            abortFlag: false
+            abortFlag: false,
+            isListening: false,
+            tapSyncActive: false,
+            tapIndex: 0
         };
 
         const video = document.getElementById('srcVideo');
@@ -385,7 +386,6 @@
             window._tTimer = setTimeout(() => el.classList.add('-translate-y-24', 'opacity-0'), 3000);
         }
 
-        // --- TAB NAVIGATION ---
         function switchTab(tabName) {
             ['frame', 'captions', 'export'].forEach(t => {
                 document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
@@ -396,13 +396,13 @@
             });
         }
 
-        // --- LOAD MEDIA ---
         function loadVideoFile(e) {
             const file = e.target.files[0];
             if (!file) return;
-            state.file = file;
             ensureAudio();
 
+            // Stream directly via ObjectURL without loading into JS ArrayBuffer (prevents RAM crashes)
+            if (video.src) URL.revokeObjectURL(video.src);
             video.src = URL.createObjectURL(file);
             video.muted = false;
             video.onloadedmetadata = () => {
@@ -419,7 +419,6 @@
             };
         }
 
-        // --- TRANSPORT & TRIM ---
         function togglePlay() {
             if (!state.hasVideo) return;
             ensureAudio();
@@ -482,7 +481,6 @@
             document.getElementById('totTimeLabel').innerText = fmt(state.duration);
         }
 
-        // --- FRAMING & ASPECT RATIO ---
         function setRatio(r) {
             state.ratio = r;
             ['9:16', '1:1', '4:5', '16:9'].forEach(item => {
@@ -535,74 +533,159 @@
             document.getElementById('resTag').innerText = `${state.ratio} ${state.res}`;
         }
 
-        // --- ON-DEVICE WHISPER AI TRANSCRIPTION ---
-        async function runWhisperAI() {
-            if (!state.hasVideo || !state.file) {
-                toast("Open a video file first");
+        // --- CRASH-FREE LIGHTWEIGHT SPEECH RECOGNITION & SCRIPT SYNC ---
+        let speechRec = null;
+        function toggleSpeechListen() {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) {
+                toast("Speech API unavailable in this browser — paste script or import .SRT");
                 return;
             }
-            if (!window.transformersPipeline) {
-                toast("AI engine still loading, try again in 3 seconds");
+            const btn = document.getElementById('listenBtn');
+
+            if (state.isListening && speechRec) {
+                state.isListening = false;
+                speechRec.stop();
+                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3"></i><span>Auto-Listen</span>`;
+                lucide.createIcons();
                 return;
             }
 
-            const btn = document.getElementById('aiTranscribeBtn');
-            const status = document.getElementById('aiStatusText');
-            const pWrap = document.getElementById('aiProgressWrap');
-            const pBar = document.getElementById('aiProgressBar');
+            if (!state.hasVideo) {
+                toast("Open a video first");
+                return;
+            }
 
-            btn.disabled = true;
-            btn.innerText = "Working...";
-            pWrap.classList.remove('hidden');
-            pBar.style.width = '15%';
-            status.innerText = "Decoding audio track...";
+            speechRec = new SR();
+            speechRec.continuous = true;
+            speechRec.interimResults = false;
+            speechRec.lang = 'en-US';
 
-            try {
-                // Decode video file audio into 16kHz Float32Array required by Whisper
-                const arrayBuf = await state.file.arrayBuffer();
-                const offlineCtx = new OfflineAudioContext(1, Math.ceil(state.duration * 16000), 16000);
-                const decoded = await offlineCtx.decodeAudioData(arrayBuf);
-                const channelData = decoded.getChannelData(0);
-
-                pBar.style.width = '40%';
-                status.innerText = "Loading Whisper AI model (~40MB first run)...";
-
-                const transcriber = await window.transformersPipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', {
-                    progress_callback: (d) => {
-                        if (d.status === 'progress' && d.progress) {
-                            pBar.style.width = `${40 + Math.round(d.progress * 0.4)}%`;
+            let lineStart = video.currentTime;
+            speechRec.onresult = (ev) => {
+                for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                    if (ev.results[i].isFinal) {
+                        const text = ev.results[i][0].transcript.trim();
+                        if (text) {
+                            const nowT = video.currentTime;
+                            state.cues.push({
+                                start: Math.max(state.inPt, lineStart),
+                                end: Math.max(lineStart + 0.5, nowT),
+                                text
+                            });
+                            lineStart = nowT;
+                            const box = document.getElementById('scriptTextarea');
+                            box.value = (box.value ? box.value + '\n' : '') + text;
+                            renderCues();
                         }
                     }
-                });
+                }
+            };
 
-                status.innerText = "Transcribing speech timestamps...";
-                pBar.style.width = '85%';
+            speechRec.onerror = () => {
+                state.isListening = false;
+                btn.innerHTML = `<i data-lucide="mic" class="w-3 h-3"></i><span>Auto-Listen</span>`;
+                lucide.createIcons();
+            };
 
-                const output = await transcriber(channelData, {
-                    chunk_length_s: 30,
-                    stride_length_s: 5,
-                    return_timestamps: true
-                });
+            state.isListening = true;
+            if (state.isMuted) toggleMute();
+            video.currentTime = state.inPt;
+            video.play();
+            state.isPlaying = true;
+            syncPlayIcon();
 
-                state.cues = (output.chunks || []).map(c => ({
-                    start: c.timestamp[0] ?? 0,
-                    end: c.timestamp[1] ?? ((c.timestamp[0] ?? 0) + 2.5),
-                    text: c.text.trim()
-                })).filter(c => c.text.length > 0);
+            speechRec.start();
+            btn.innerHTML = `<i data-lucide="radio" class="w-3 h-3 text-red-400 animate-pulse"></i><span>Stop</span>`;
+            lucide.createIcons();
+            toast("Listening to playback audio...");
+        }
 
-                renderCues();
-                pBar.style.width = '100%';
-                status.innerText = `Done! ${state.cues.length} speech-synced cues generated.`;
-                toast(`Generated ${state.cues.length} AI captions`);
-            } catch (err) {
-                console.error(err);
-                status.innerText = "Audio decode failed (video may have no audio track).";
-                toast("Could not transcribe audio track");
-            } finally {
-                btn.disabled = false;
-                btn.innerText = "Auto-Transcribe";
-                setTimeout(() => pWrap.classList.add('hidden'), 1500);
+        function loadScriptIntoCues() {
+            const raw = document.getElementById('scriptTextarea').value.trim();
+            if (!raw) return toast("Paste your script into the text box first");
+
+            // Split by line breaks or 5-word chunks
+            let lines = raw.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+            if (lines.length === 1 && lines[0].split(/\s+/).length > 7) {
+                const words = lines[0].split(/\s+/);
+                lines = [];
+                for (let i = 0; i < words.length; i += 5) {
+                    lines.push(words.slice(i, i + 5).join(' '));
+                }
             }
+
+            const start = state.hasVideo ? state.inPt : 0;
+            const end = state.hasVideo ? state.outPt : lines.length * 2.5;
+            const span = Math.max(1, end - start);
+            const perLine = span / lines.length;
+
+            state.cues = lines.map((text, idx) => ({
+                start: start + idx * perLine,
+                end: start + (idx + 1) * perLine,
+                text
+            }));
+
+            renderCues();
+            toast(`Loaded ${state.cues.length} caption cues`);
+        }
+
+        function toggleTapSync() {
+            if (!state.hasVideo) return toast("Open a video first");
+            if (state.cues.length === 0) {
+                loadScriptIntoCues();
+                if (state.cues.length === 0) return;
+            }
+
+            const btn = document.getElementById('tapSyncBtn');
+            const stampBtn = document.getElementById('stampBtn');
+
+            if (state.tapSyncActive) {
+                state.tapSyncActive = false;
+                video.pause();
+                state.isPlaying = false;
+                syncPlayIcon();
+                btn.innerText = "Start Tap-to-Sync";
+                stampBtn.classList.add('hidden');
+                renderCues();
+                toast("Tap-to-Sync timing saved!");
+                return;
+            }
+
+            state.tapSyncActive = true;
+            state.tapIndex = 0;
+            ensureAudio();
+            if (state.isMuted) toggleMute();
+            video.currentTime = state.inPt;
+            state.cues[0].start = state.inPt;
+            state.cues[0].end = Math.min(state.outPt, state.inPt + 3);
+            video.play();
+            state.isPlaying = true;
+            syncPlayIcon();
+
+            btn.innerText = "Finish Tap-Sync";
+            stampBtn.classList.remove('hidden');
+            stampBtn.innerText = `TAP FOR LINE 2 / ${state.cues.length}`;
+            renderCues();
+        }
+
+        function stampNextLine() {
+            if (!state.tapSyncActive) return;
+            const nowT = video.currentTime;
+            state.cues[state.tapIndex].end = Math.max(state.cues[state.tapIndex].start + 0.3, nowT);
+
+            state.tapIndex++;
+            if (state.tapIndex >= state.cues.length) {
+                toggleTapSync();
+                return;
+            }
+
+            state.cues[state.tapIndex].start = nowT;
+            state.cues[state.tapIndex].end = Math.min(state.outPt, nowT + 4);
+            document.getElementById('stampBtn').innerText = state.tapIndex + 1 < state.cues.length
+                ? `TAP FOR LINE ${state.tapIndex + 2} / ${state.cues.length}`
+                : `TAP TO FINISH LAST LINE`;
+            renderCues();
         }
 
         function importSrt(e) {
@@ -624,6 +707,7 @@
                 }
                 if (parsed.length > 0) {
                     state.cues = parsed;
+                    document.getElementById('scriptTextarea').value = parsed.map(c => c.text).join('\n');
                     renderCues();
                     toast(`Imported ${parsed.length} .SRT cues`);
                 } else {
@@ -636,16 +720,17 @@
         function renderCues() {
             const box = document.getElementById('cueContainer');
             if (state.cues.length === 0) {
-                box.innerHTML = `<p class="text-center text-xs text-zinc-500 py-6 font-mono">No captions yet.</p>`;
+                box.innerHTML = `<p class="text-center text-xs text-zinc-500 py-4 font-mono">No cues yet.</p>`;
                 return;
             }
             box.innerHTML = '';
             state.cues.forEach((c, i) => {
+                const active = state.tapSyncActive && i === state.tapIndex;
                 const div = document.createElement('div');
-                div.className = 'bg-bgCard border border-borderCol rounded-xl p-2.5 flex flex-col gap-1';
+                div.className = `border rounded-xl p-2.5 flex flex-col gap-1 ${active ? 'border-emerald-500 bg-emerald-500/10' : 'bg-bgCard border-borderCol'}`;
                 div.innerHTML = `
                     <div class="flex justify-between text-[10px] font-mono text-amber-400">
-                        <span onclick="video.currentTime=${c.start}" class="cursor-pointer underline">${fmt(c.start)} → ${fmt(c.end)}</span>
+                        <span onclick="if(state.hasVideo) video.currentTime=${c.start}" class="cursor-pointer underline">${fmt(c.start)} → ${fmt(c.end)}</span>
                         <button onclick="state.cues.splice(${i},1); renderCues();" class="text-zinc-500 hover:text-red-400">Delete</button>
                     </div>
                     <input type="text" value="${c.text.replace(/"/g, '&quot;')}" oninput="state.cues[${i}].text=this.value" class="bg-transparent text-xs text-white font-medium outline-none">
@@ -728,8 +813,8 @@
             const lh = fs * 1.3;
             const startY = h * state.capY - (lines.length * lh)/2 + lh/2;
 
-            lines.forEach((line, li) => {
-                const y = startY + li * lh;
+            lines.forEach((line) => {
+                const y = startY + lines.indexOf(line) * lh;
                 if (state.capStyle === 'box') {
                     ctx.fillStyle = 'rgba(9,9,11,0.85)';
                     ctx.beginPath();
@@ -764,7 +849,8 @@
         function tick() {
             if (state.hasVideo && !state.isExporting) {
                 if (state.isPlaying && video.currentTime >= state.outPt) {
-                    video.currentTime = state.inPt;
+                    if (state.tapSyncActive) toggleTapSync();
+                    else video.currentTime = state.inPt;
                 }
                 const t = video.currentTime;
                 drawFrame(t);
@@ -774,7 +860,7 @@
             requestAnimationFrame(tick);
         }
 
-        // --- DETERMINISTIC HARDWARE MP4 EXPORTER ---
+        // --- HARDWARE MP4 EXPORTER ---
         async function exportMP4() {
             if (!state.hasVideo) return toast("Open a video first");
             if (state.isExporting) return;
