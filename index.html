@@ -3,12 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ClipPulse AI – Pro Studio with FFmpeg Export</title>
+    <title>ClipPulse AI – Real Video Exporter</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- FFmpeg WASM Library -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/ffmpeg.wasm/0.11.6/ffmpeg.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -25,15 +23,6 @@
                         slateBorder: '#271E2B',
                         brandCyan: '#7C3AED',
                         brandYellow: '#B88D04',
-                    },
-                    animation: {
-                        shimmer: 'shimmer 2s infinite linear',
-                    },
-                    keyframes: {
-                        shimmer: {
-                            '0%': { backgroundPosition: '-200% 0' },
-                            '100%': { backgroundPosition: '200% 0' }
-                        }
                     }
                 }
             }
@@ -43,17 +32,17 @@
         body { background-color: #0D090E; color: #F8F4F9; font-family: 'Inter', sans-serif; overflow-x: hidden; }
         .bg-studio { background: linear-gradient(135deg, #0D090E 0%, #17101B 50%, #1C1124 100%); }
         .glass-panel { background: rgba(24, 17, 26, 0.75); backdrop-filter: blur(16px); border: 1px solid rgba(124, 58, 237, 0.2); }
-        .glass-pill { background: rgba(13, 9, 14, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
-        .text-glow { text-shadow: 0 0 20px rgba(184, 141, 4, 0.3); }
-        .border-glow { border-color: #7C3AED; box-shadow: 0 0 15px rgba(124, 58, 237, 0.3); }
+        .glass-pill { background: rgba(13, 9, 14, 0.92); backdrop-filter: blur(12px); border: 1px solid rgba(124, 58, 237, 0.4); }
         input[type="range"] { accent-color: #7C3AED; }
-        .caption-text { text-shadow: 2px 2px 0px #0D090E, -2px -2px 0px #0D090E; }
     </style>
 </head>
 <body class="bg-studio min-h-screen selection:bg-brandCyan selection:text-white">
 
+    <!-- Hidden Real Video Source Element for Local File Uploads -->
+    <video id="hiddenSourceVideo" class="hidden" playsinline crossorigin="anonymous"></video>
+
     <!-- Toast Notification -->
-    <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-20 opacity-0 transition-all duration-500 ease-out pointer-events-none">
+    <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 ease-out pointer-events-none">
         <div class="glass-pill px-5 py-3 rounded-2xl flex items-center gap-3 shadow-2xl">
             <div id="toastIcon" class="w-2.5 h-2.5 rounded-full bg-brandCyan"></div>
             <div>
@@ -63,52 +52,56 @@
         </div>
     </div>
 
+    <!-- Render Progress Modal -->
+    <div id="renderModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-2xl p-6 flex flex-col gap-4 border border-brandCyan/50 shadow-2xl">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brandCyan/20 flex items-center justify-center text-brandCyan">
+                    <i data-lucide="film" class="w-5 h-5 animate-pulse"></i>
+                </div>
+                <div>
+                    <h3 class="font-display font-bold text-base text-white">Rendering Real Video File</h3>
+                    <p id="renderStatusText" class="text-xs text-slate-400 font-mono">Capturing frames & burning captions...</p>
+                </div>
+            </div>
+            <div class="w-full bg-slateDark h-3 rounded-full overflow-hidden border border-white/10">
+                <div id="renderProgressBar" class="bg-gradient-to-r from-brandCyan to-emerald-400 h-full w-0 transition-all duration-150"></div>
+            </div>
+            <div class="flex justify-between text-xs font-mono text-slate-400">
+                <span id="renderClipLabel">Clip 1</span>
+                <span id="renderPercentText">0%</span>
+            </div>
+            <button onclick="cancelRender()" class="mt-2 w-full py-2 rounded-xl bg-slateDark hover:bg-red-500/20 text-slate-300 hover:text-red-400 border border-white/10 text-xs font-mono transition">
+                Cancel Export
+            </button>
+        </div>
+    </div>
+
     <!-- Header Navigation -->
     <header class="glass-panel border-b border-white/10 sticky top-0 z-40">
-        <div class="max-w-[1800px] mx-auto px-6 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-4">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brandCyan to-brandYellow flex items-center justify-center font-extrabold text-lg text-white shadow-lg shadow-purple-500/20">
+        <div class="max-w-[1800px] mx-auto px-4 lg:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brandCyan to-brandYellow flex items-center justify-center font-extrabold text-base text-white shadow-lg">
                     CP
                 </div>
                 <div>
-                    <h1 class="font-display font-extrabold text-xl tracking-tight text-white flex items-center gap-2">
-                        ClipPulse AI <span class="bg-purple-500/10 text-brandCyan text-xs font-mono px-2 py-0.5 rounded border border-purple-500/20">STUDIO V2.6</span>
+                    <h1 class="font-display font-extrabold text-lg tracking-tight text-white flex items-center gap-2">
+                        ClipPulse AI <span class="bg-emerald-500/10 text-emerald-400 text-[10px] font-mono px-2 py-0.5 rounded border border-emerald-500/30">NATIVE RECORDER</span>
                     </h1>
-                    <p class="text-[11px] text-slate-400 font-mono tracking-wider">Trend-Synced Long-to-Short Video Engine</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-6">
-                <!-- Real-time Status Indicator -->
-                <div class="hidden md:flex items-center gap-2 bg-slateCard px-3 py-1.5 rounded-full border border-white/5 text-xs">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span class="text-slate-400 font-mono">Real-Time Trend Index:</span>
-                    <span id="headerTrendLabel" class="text-white font-semibold flex items-center gap-1">
-                        YouTube Shorts (Live)
-                    </span>
-                </div>
-
-                <div class="w-px h-6 bg-white/10 hidden md:block"></div>
-
-                <!-- Sync status -->
-                <div class="flex items-center gap-2 text-xs text-emerald-400 font-mono">
-                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                    <span>Synced</span>
-                </div>
-
-                <!-- Generate CTA -->
-                <button onclick="runAutoPipeline();" id="mainPipelineBtn" class="bg-gradient-to-r from-brandCyan to-purple-700 hover:from-purple-600 hover:to-indigo-800 text-white font-bold px-6 py-2.5 rounded-xl shadow-lg shadow-purple-500/25 transition-all text-sm flex items-center gap-2 cursor-pointer">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span>Generate Viral Shorts</span>
-                </button>
-            </div>
+            <button onclick="runAutoPipeline();" id="mainPipelineBtn" class="bg-gradient-to-r from-brandCyan to-purple-700 hover:from-purple-600 hover:to-indigo-800 text-white font-bold px-4 py-2 rounded-xl shadow-lg text-xs flex items-center gap-2 cursor-pointer">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Generate Viral Shorts</span>
+            </button>
         </div>
     </header>
 
     <!-- Main 3-Column Studio Workspace -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 lg:p-5 max-w-[1800px] w-full mx-auto">
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 p-4 lg:p-5 max-w-[1800px] w-full mx-auto">
         
-        <!-- COLUMN 1: Source Media & Repurposing Controls (Left - 3 cols on lg) -->
+        <!-- COLUMN 1: Source Media & Controls -->
         <section class="lg:col-span-3 flex flex-col gap-4">
             
             <!-- 1. Video Source Input Card -->
@@ -116,67 +109,45 @@
                 <div class="flex items-center justify-between">
                     <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
                         <span class="bg-brandCyan/20 text-brandCyan text-xs font-mono w-6 h-6 rounded-md flex items-center justify-center">01</span>
-                        Source Long-Form Video
+                        Source Video
                     </h2>
-                    <span class="text-slate-400 font-mono text-[10px]">LOCAL FILE</span>
+                    <span id="sourceTypeBadge" class="text-amber-400 font-mono text-[10px]">SAMPLE STREAM</span>
                 </div>
 
-                <!-- Drag & Drop / File Upload Zone -->
+                <!-- File Upload Zone -->
                 <label id="dropZone" class="group relative border-2 border-dashed border-slate-700/80 hover:border-brandCyan/70 rounded-xl p-3.5 text-center cursor-pointer transition bg-slateDark/60 hover:bg-slateDark">
                     <input type="file" id="videoUploadInput" accept="video/*" class="hidden" onchange="handleFileUpload(event)">
                     <div class="flex flex-col items-center gap-1.5">
                         <div class="w-8 h-8 rounded-lg bg-slate-800 group-hover:bg-brandCyan/20 flex items-center justify-center transition">
                             <i data-lucide="upload-cloud" class="w-4 h-4 text-slate-300 group-hover:text-brandCyan transition"></i>
                         </div>
-                        <p class="text-xs font-medium text-slate-200">Drop MP4/MOV or <span class="text-brandCyan underline">browse</span></p>
-                        <p class="text-[10px] text-slate-400">Up to 4K • Auto-transcribes & tracks faces</p>
+                        <p class="text-xs font-medium text-slate-200">Upload Your Video (<span class="text-brandCyan underline">browse</span>)</p>
+                        <p id="uploadedFileName" class="text-[10px] text-slate-400 truncate max-w-full">Supports MP4, MOV, WebM</p>
                     </div>
                 </label>
-
-                <!-- FFmpeg Status Pill -->
-                <div id="ffmpegStatus" class="flex items-center justify-between bg-slateCard px-3 py-1.5 rounded-lg border border-white/5 text-[11px] font-mono">
-                    <span class="text-slate-400 flex items-center gap-1.5">
-                        <span id="ffmpegDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                        FFmpeg Engine:
-                    </span>
-                    <span id="ffmpegText" class="text-amber-400 font-bold">Initializing...</span>
-                </div>
 
                 <!-- Pre-Loaded Sample Streams -->
                 <div class="flex flex-col space-y-1.5">
                     <span class="text-[10px] uppercase font-mono text-slate-400 tracking-wider">Or Test Sample Streams</span>
                     
-                    <button onclick="loadSampleVideo(0);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 hover:border-white/10 transition text-left group">
+                    <button onclick="loadSampleVideo(0);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 text-left group">
                         <div class="flex items-center gap-2.5 overflow-hidden">
-                            <i data-lucide="mic" class="w-4 h-4 text-brandCyan group-hover:scale-110 transition shrink-0"></i>
+                            <i data-lucide="mic" class="w-4 h-4 text-brandCyan shrink-0"></i>
                             <div class="truncate">
                                 <p class="text-xs font-semibold text-white truncate">Tech Founders Podcast Ep. 42</p>
-                                <p class="text-[10px] text-slate-400">AI Agents & Future of Work • 48:20</p>
+                                <p class="text-[10px] text-slate-400">AI Agents & Future of Work</p>
                             </div>
                         </div>
-                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 group-hover:text-white transition shrink-0"></i>
                     </button>
 
-                    <button onclick="loadSampleVideo(1);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 hover:border-white/10 transition text-left group">
+                    <button onclick="loadSampleVideo(1);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 text-left group">
                         <div class="flex items-center gap-2.5 overflow-hidden">
-                            <i data-lucide="utensils" class="w-4 h-4 text-emerald-400 group-hover:scale-110 transition shrink-0"></i>
+                            <i data-lucide="utensils" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                             <div class="truncate">
-                                <p class="text-xs font-semibold text-white truncate">4K Tokyo Street Food & Nightlife</p>
-                                <p class="text-[10px] text-slate-400">Shinjuku Noon Culinary Tour • 24:15</p>
+                                <p class="text-xs font-semibold text-white truncate">4K Tokyo Street Food</p>
+                                <p class="text-[10px] text-slate-400">Shinjuku Culinary Tour</p>
                             </div>
                         </div>
-                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 group-hover:text-white transition shrink-0"></i>
-                    </button>
-
-                    <button onclick="loadSampleVideo(2);" class="flex items-center justify-between p-2.5 rounded-xl bg-slateDark/40 hover:bg-slateDark border border-white/5 hover:border-white/10 transition text-left group">
-                        <div class="flex items-center gap-2.5 overflow-hidden">
-                            <i data-lucide="code" class="w-4 h-4 text-sky-400 group-hover:scale-110 transition shrink-0"></i>
-                            <div class="truncate">
-                                <p class="text-xs font-semibold text-white truncate">Full-Stack App in 30 Mins</p>
-                                <p class="text-[10px] text-slate-400">Next.js + AI SaaS Build • 31:05</p>
-                            </div>
-                        </div>
-                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 group-hover:text-white transition shrink-0"></i>
                     </button>
                 </div>
             </div>
@@ -186,621 +157,240 @@
                 <div class="flex items-center justify-between">
                     <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
                         <span class="bg-brandCyan/20 text-brandCyan text-xs font-mono w-6 h-6 rounded-md flex items-center justify-center">02</span>
-                        Format & Duration Rules
+                        Duration & Aspect Ratio
                     </h2>
-                    <span class="text-slate-400 font-mono text-[10px] bg-slateDark px-2 py-0.5 rounded">60s (Standard Short)</span>
                 </div>
 
                 <!-- Target Clip Length -->
                 <div class="flex flex-col gap-1.5">
-                    <span class="text-xs text-slate-400 font-medium">Target Clip Length</span>
+                    <span class="text-xs text-slate-400 font-medium">Export Clip Duration</span>
                     <div class="grid grid-cols-4 gap-2">
-                        <button onclick="setClipLength(15);" id="dur-15" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-mono text-slate-400 transition">15s</button>
-                        <button onclick="setClipLength(30);" id="dur-30" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-mono text-slate-400 transition">30s</button>
-                        <button onclick="setClipLength(60);" id="dur-60" class="py-1.5 rounded-lg border border-brandCyan/50 bg-brandCyan/10 text-white font-mono font-bold text-xs shadow-inner transition">60s</button>
-                        <button onclick="setClipLength(90);" id="dur-90" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-mono text-slate-400 transition">90s</button>
+                        <button onclick="setClipLength(10);" id="dur-10" class="py-1.5 rounded-lg border border-brandCyan/50 bg-brandCyan/10 text-white font-mono font-bold text-xs transition">10s</button>
+                        <button onclick="setClipLength(15);" id="dur-15" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition">15s</button>
+                        <button onclick="setClipLength(30);" id="dur-30" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition">30s</button>
+                        <button onclick="setClipLength(60);" id="dur-60" class="py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition">60s</button>
                     </div>
-
-                    <!-- Visual Pacing Labels -->
-                    <div class="flex justify-between items-center text-[10px] text-slate-500 font-mono px-1 pt-0.5">
-                        <span>10s Hook</span>
-                        <span class="text-brandCyan">90s Story</span>
-                        <span>180s Deep</span>
-                    </div>
+                    <p class="text-[10px] text-slate-400 font-mono">Note: Exports render in real-time (e.g., 10s clip = 10s render).</p>
                 </div>
 
                 <!-- Video Frame Ratio -->
                 <div class="flex flex-col gap-1.5 pt-2 border-t border-white/5">
                     <span class="text-xs text-slate-400 font-medium">Video Frame Ratio</span>
                     <div class="grid grid-cols-2 gap-2">
-                        
-                        <button onclick="setAspectRatio('9:16');" id="ratio-9-16" class="p-2.5 rounded-xl border border-brandCyan bg-brandCyan/15 text-left transition group">
-                            <div class="flex items-center justify-between">
-                                <span class="w-2.5 h-4 border border-brandCyan rounded-xs shrink-0 flex items-center justify-center"></span>
-                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-brandCyan"></i>
-                            </div>
-                            <p class="text-xs font-bold text-white mt-1.5">9:16 Vertical</p>
-                            <p class="text-[10px] text-slate-400 truncate">Shorts / Reels / TikTok</p>
+                        <button onclick="setAspectRatio('9:16');" id="ratio-9-16" class="p-2.5 rounded-xl border border-brandCyan bg-brandCyan/15 text-left transition">
+                            <p class="text-xs font-bold text-white">9:16 Vertical</p>
+                            <p class="text-[10px] text-slate-400">Shorts / Reels</p>
                         </button>
-
-                        <button onclick="setAspectRatio('1:1');" id="ratio-1-1" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-left transition group">
-                            <div class="flex items-center justify-between">
-                                <span class="w-3 h-3 border border-slate-600 rounded-xs shrink-0"></span>
-                            </div>
-                            <p class="text-xs font-bold text-slate-300 group-hover:text-white mt-1.5 truncate">1:1 Square</p>
-                            <p class="text-[10px] text-slate-500 truncate">LinkedIn / IG Feed</p>
+                        <button onclick="setAspectRatio('1:1');" id="ratio-1-1" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition">
+                            <p class="text-xs font-bold text-slate-300">1:1 Square</p>
+                            <p class="text-[10px] text-slate-500">IG / LinkedIn</p>
                         </button>
-
-                        <button onclick="setAspectRatio('4:5');" id="ratio-4-5" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-left transition group">
-                            <div class="flex items-center justify-between">
-                                <span class="w-2.5 h-3 border border-slate-600 rounded-xs shrink-0"></span>
-                            </div>
-                            <p class="text-xs font-bold text-slate-300 group-hover:text-white mt-1.5 truncate">4:5 Portrait</p>
-                            <p class="text-[10px] text-slate-500 truncate">Meta / FB Feed</p>
+                        <button onclick="setAspectRatio('4:5');" id="ratio-4-5" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition">
+                            <p class="text-xs font-bold text-slate-300">4:5 Portrait</p>
+                            <p class="text-[10px] text-slate-500">Meta Feed</p>
                         </button>
-
-                        <button onclick="setAspectRatio('16:9');" id="ratio-16-9" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-left transition group">
-                            <div class="flex items-center justify-between">
-                                <span class="w-4 h-2.5 border border-slate-600 rounded-xs shrink-0"></span>
-                            </div>
-                            <p class="text-xs font-bold text-slate-300 group-hover:text-white mt-1.5 truncate">16:9 Wide</p>
-                            <p class="text-[10px] text-slate-500 truncate">X / YT Highlights</p>
+                        <button onclick="setAspectRatio('16:9');" id="ratio-16-9" class="p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition">
+                            <p class="text-xs font-bold text-slate-300">16:9 Wide</p>
+                            <p class="text-[10px] text-slate-500">YouTube / X</p>
                         </button>
                     </div>
                 </div>
-
-                <!-- Toggle AI Subject & Face Tracking -->
-                <div class="flex items-center justify-between pt-3 border-t border-white/5">
-                    <div class="flex items-center gap-2.5">
-                        <div id="faceToggle" onclick="toggleFaceTrack();" class="w-9 h-5 bg-brandCyan rounded-full relative cursor-pointer transition">
-                            <div id="faceKnob" class="absolute w-3 h-3 bg-white rounded-full top-1 right-1 transition-transform"></div>
-                        </div>
-                        <div>
-                            <p class="text-xs font-semibold text-white">AI Subject & Face Tracking</p>
-                            <p class="text-[10px] text-slate-400">Auto-centers active speaker in frame</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 3. Target Platform Algorithm -->
-            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-display font-bold text-sm text-white flex items-center gap-2">
-                        <span class="bg-brandCyan/20 text-brandCyan text-xs font-mono w-6 h-6 rounded-md flex items-center justify-center">03</span>
-                        Target Platform Algorithm
-                    </h2>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="plat-yt" onclick="setPlatform('yt');" class="py-2.5 px-3 rounded-xl border bg-brandCyan/15 border-brandCyan text-xs font-bold text-white flex items-center gap-2 transition">
-                        <i data-lucide="youtube" class="w-4 h-4 text-red-500"></i>
-                        <span>YT Shorts</span>
-                    </button>
-                    <button id="plat-tiktok" onclick="setPlatform('tiktok');" class="py-2.5 px-3 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-semibold text-slate-300 flex items-center gap-2 transition">
-                        <i data-lucide="music" class="w-4 h-4 text-pink-500"></i>
-                        <span>TikTok</span>
-                    </button>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="plat-instagram" onclick="setPlatform('instagram');" class="py-2 px-3 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-semibold text-slate-300 flex items-center gap-2 transition">
-                        <i data-lucide="instagram" class="w-4 h-4 text-pink-400"></i>
-                        <span>IG Reels</span>
-                    </button>
-                    <button id="plat-linkedin" onclick="setPlatform('linkedin');" class="py-2 px-3 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-semibold text-slate-300 flex items-center gap-2 transition">
-                        <i data-lucide="linkedin" class="w-4 h-4 text-sky-400"></i>
-                        <span>LinkedIn</span>
-                    </button>
-                </div>
-                <button id="plat-twitter" onclick="setPlatform('twitter');" class="w-full py-2 px-3 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-semibold text-slate-300 flex items-center justify-center gap-2 transition">
-                    <i data-lucide="twitter" class="w-4 h-4 text-white"></i>
-                    <span>X / Twitter Video</span>
-                </button>
             </div>
         </section>
 
-        <!-- COLUMN 2: Center Interactive Framing Stage & AI Pipeline (Center - 5 cols on lg) -->
+        <!-- COLUMN 2: Center Interactive Framing Stage -->
         <section class="lg:col-span-6 flex flex-col gap-4">
-            
-            <!-- Stage Header Bar -->
-            <div class="glass-panel flex items-center justify-between px-5 py-3 rounded-2xl">
-                <div class="flex items-center gap-3">
-                    <span class="relative flex h-3 w-3">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brandCyan opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-3 w-3 bg-brandCyan"></span>
-                    </span>
-                    <span class="text-xs font-mono uppercase tracking-wider text-white font-bold">LIVE CROP & CAPTION PREVIEW</span>
-                    <span id="previewTitle" class="text-xs text-slate-400 truncate max-w-[220px]">Tech Founders Podcast Ep. 42</span>
+            <div class="glass-panel flex items-center justify-between px-4 py-3 rounded-2xl">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-brandCyan animate-pulse"></span>
+                    <span class="text-xs font-mono uppercase text-white font-bold">CANVAS RENDERER</span>
+                    <span id="previewTitle" class="text-xs text-slate-400 truncate max-w-[160px]">Tech Founders Podcast</span>
                 </div>
 
-                <div class="flex items-center gap-3">
-                    <span class="text-xs text-slate-400 font-mono">Captions:</span>
-                    <select id="captionStyleSelect" onchange="updateCaptionRender();" class="bg-slateDark border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white outline-none focus:border-brandCyan cursor-pointer">
-                        <option value="pop">Hormozi Bold Pop</option>
-                        <option value="cyber">Kinetic Cyber Neon</option>
-                        <option value="clean">Minimalist Clean</option>
-                        <option value="serif">Editorial Serif</option>
-                    </select>
-                </div>
+                <select id="captionStyleSelect" onchange="updateCaptionRender();" class="bg-slateDark border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white outline-none">
+                    <option value="pop">Hormozi Bold Pop</option>
+                    <option value="cyber">Kinetic Cyber Neon</option>
+                    <option value="clean">Minimalist Clean</option>
+                </select>
             </div>
 
-            <!-- Main Canvas Viewport -->
-            <div class="relative w-full rounded-2xl bg-black overflow-hidden flex items-center justify-center shadow-2xl border border-white/10" style="min-height: 460px;">
-                
-                <!-- REC Status Floating Dot -->
-                <div class="absolute top-4 left-4 z-20 flex items-center gap-3">
-                    <div class="bg-red-500/90 text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                        REC 60FPS
-                    </div>
-                    <div class="bg-black/60 backdrop-blur-md text-slate-300 text-[10px] font-mono px-2 py-0.5 rounded border border-white/10">
-                        FRAME: <span id="canvasAspectTag" class="text-white font-bold">9:16</span>
-                    </div>
-                </div>
-
-                <!-- Face lock floating badge -->
-                <div class="absolute top-4 right-4 z-20 bg-black/60 backdrop-blur-md text-emerald-400 text-[10px] font-mono px-2.5 py-1 rounded border border-emerald-500/30 flex items-center gap-1.5">
-                    <span>AI FACE-LOCK: ON</span>
-                </div>
-
-                <!-- Canvas Engine -->
-                <canvas id="studioCanvas" class="w-full h-full object-contain"></canvas>
-
-                <!-- Safe Zone Overlay Lines (Only visible for 9:16 for visual satisfaction) -->
-                <div id="safeZoneOverlay" class="absolute pointer-events-none z-10 border-2 border-dashed border-brandCyan/40 rounded-lg transition-all" style="width: 240px; height: 420px;">
-                    <div class="absolute top-2 left-2 text-[8px] font-mono font-bold text-brandCyan bg-black/80 px-1 rounded">9:16 SAFE ZONE</div>
-                </div>
-
-                <!-- Overlay Dynamic Captions Canvas/DOM -->
-                <div id="captionOverlay" class="absolute bottom-16 left-0 right-0 flex flex-col items-center justify-center px-4 pointer-events-none z-20">
-                    <div id="captionContainer" class="caption-text font-display font-extrabold text-white text-center tracking-tight transition-all" style="font-size: 28px; line-height: 1.1;">
-                        STOP BUILDING
-                    </div>
-                </div>
-
+            <!-- Main Canvas Viewport (Captions are drawn directly onto this canvas so they export in the video!) -->
+            <div class="relative w-full rounded-2xl bg-black overflow-hidden flex items-center justify-center shadow-2xl border border-white/10" style="min-height: 440px;">
+                <canvas id="studioCanvas" class="max-h-[440px] w-auto object-contain rounded-lg shadow-lg"></canvas>
             </div>
 
             <!-- Timeline & Playback Scrubber Bar -->
             <div class="glass-panel p-4 rounded-2xl flex flex-col gap-2">
                 <div class="flex items-center justify-between">
-                    <button onclick="togglePlayPause();" id="playPauseIcon" class="w-8 h-8 rounded-lg bg-slateDark hover:bg-brandCyan flex items-center justify-center text-white transition cursor-pointer">
+                    <button onclick="togglePlayPause();" id="playPauseIcon" class="w-9 h-9 rounded-lg bg-brandCyan hover:bg-purple-600 flex items-center justify-center text-white transition cursor-pointer">
                         <i data-lucide="play" class="w-4 h-4"></i>
                     </button>
-
-                    <!-- Interactive Slider -->
-                    <div class="flex-1 mx-4 relative flex items-center">
+                    <div class="flex-1 mx-4 flex items-center">
                         <input id="timelineScrubber" type="range" min="0" max="100" value="0" oninput="scrubTime(this.value);" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer">
                     </div>
-
-                    <div class="text-right">
-                        <span id="timecode" class="text-xs font-mono text-slate-300 font-bold">04:12 / 04:42</span>
-                    </div>
-                </div>
-
-                <!-- Waveform Bars Display -->
-                <div id="waveformBars" class="flex items-end justify-between gap-0.5 h-8 px-1 overflow-hidden opacity-80"></div>
-            </div>
-
-            <!-- Deep Tech Spec Indicator -->
-            <div class="grid grid-cols-3 gap-3">
-                <div class="glass-panel rounded-xl p-3 text-center">
-                    <p class="text-[10px] uppercase font-mono text-slate-500">ENGINE</p>
-                    <p id="engineState" class="text-xs font-mono font-bold text-brandCyan mt-0.5">FFmpeg.wasm 0.11</p>
-                </div>
-                <div class="glass-panel rounded-xl p-3 text-center">
-                    <p class="text-[10px] uppercase font-mono text-slate-500">OUTPUT RESOLUTION</p>
-                    <p id="resState" class="text-xs font-mono font-bold text-white mt-0.5">1080 × 1920</p>
-                </div>
-                <div class="glass-panel rounded-xl p-3 text-center">
-                    <p class="text-[10px] uppercase font-mono text-slate-500">BITRATE PLAN</p>
-                    <p class="text-xs font-mono font-bold text-emerald-400 mt-0.5">VBR 18Mbps</p>
+                    <span id="timecode" class="text-xs font-mono text-slate-300 font-bold">00:00 / 00:10</span>
                 </div>
             </div>
-
         </section>
 
-        <!-- COLUMN 3: AI Pipeline Execution & Export Deck (Right - 4 cols on lg) -->
-        <section class="lg:col-span-3 flex flex-col gap-4">
-            
-            <!-- Live Trend Insights Header -->
-            <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 border-brandCyan/30 relative overflow-hidden">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="trending-up" class="w-4 h-4 text-brandCyan"></i>
-                        <h2 class="font-display font-bold text-xs uppercase tracking-wider text-white">Live Trend Insights: <span id="trendPlatformTitle" class="text-brandCyan">YouTube Shorts</span></h2>
-                    </div>
-                    <span class="bg-emerald-500/10 text-emerald-400 text-[9px] font-mono px-2 py-0.5 rounded border border-emerald-500/20">UPDATED LIVE</span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/5">
-                    <div>
-                        <p class="text-[9px] uppercase font-mono text-slate-500">OPTIMAL PACING</p>
-                        <p id="optimalPacingText" class="text-xs font-semibold text-slate-200 mt-0.5">Cut every 1.8s + Dynamic Zoom</p>
-                    </div>
-                    <div>
-                        <p class="text-[9px] uppercase font-mono text-slate-500">TOP CAPTION STYLE</p>
-                        <p id="topCaptionStyleText" class="text-xs font-semibold text-slate-200 mt-0.5">Hormozi Bold Pop</p>
-                    </div>
-                </div>
-
-                <div class="bg-slateDark/80 p-2.5 rounded-xl border border-white/5">
-                    <p class="text-[9px] uppercase font-mono text-slate-500 mb-1">WINNING HOOK FORMULA RIGHT NOW</p>
-                    <p id="winningHookText" class="text-xs font-bold text-white italic">"Stop doing [Common Mistake] if you want [Result] in 30 days..."</p>
-                </div>
-
-                <!-- Trending Hashtags -->
-                <div class="flex flex-wrap gap-1 pt-1">
-                    <span class="bg-purple-500/10 text-brandCyan border border-purple-500/20 text-[10px] font-mono px-2 py-0.5 rounded">#LoopEndng</span>
-                    <span class="bg-purple-500/10 text-brandCyan border border-purple-500/20 text-[10px] font-mono px-2 py-0.5 rounded">#VisualHookReels</span>
-                    <span class="bg-purple-500/10 text-brandCyan border border-purple-500/20 text-[10px] font-mono px-2 py-0.5 rounded">#NoDeadAir</span>
-                    <span class="bg-purple-500/10 text-brandCyan border border-purple-500/20 text-[10px] font-mono px-2 py-0.5 rounded">#HighContrastSubs</span>
-                    <span class="bg-purple-500/10 text-brandCyan border border-purple-500/20 text-[10px] font-mono px-2 py-0.5 rounded">#60FPS</span>
-                </div>
+        <!-- COLUMN 3: Generated Clips & Download Deck -->
+        <section class="lg:col-span-3 flex flex-col gap-3">
+            <div class="flex items-center justify-between px-1">
+                <h3 class="font-display font-bold text-sm text-white">Generated Shorts ( 4 )</h3>
+                <span class="text-xs font-mono text-emerald-400">Ready to Export</span>
             </div>
 
-            <!-- Deep AI Clip Detection Deck -->
-            <div class="flex flex-col gap-3">
-                <div class="flex items-center justify-between px-1">
-                    <h3 class="font-display font-bold text-sm text-white">AI Generated Shorts ( 4 )</h3>
-                    <span class="text-xs font-mono text-slate-400">Sorted by Viral Score</span>
-                </div>
-
-                <!-- Clip 1 -->
-                <div onclick="selectClip(0);" class="clip-card glass-panel p-3 rounded-2xl flex flex-col gap-2 border-2 border-brandCyan cursor-pointer transition relative group">
-                    <div class="flex items-start justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded">97/100 Viral</span>
-                            <span class="text-[10px] font-mono bg-purple-500/10 text-brandCyan px-1.5 py-0.5 rounded">Contrarian Tech Hook</span>
-                        </div>
-                        <span class="text-xs font-mono text-slate-400">04:12 - 05:12</span>
-                    </div>
-
-                    <p class="font-display font-bold text-xs text-white leading-snug group-hover:text-brandCyan transition">Why 99% of AI Wrappers Will Die in 2026</p>
-
-                    <!-- Waveform Visual Mini -->
-                    <div class="w-full h-8 bg-slateDark/50 rounded-lg flex items-center justify-center p-2 border border-white/5">
-                        <div class="flex items-center gap-0.5 w-full h-full justify-between">
-                            <div class="w-1 bg-brandCyan/40 h-3"></div><div class="w-1 bg-brandCyan/60 h-6"></div><div class="w-1 bg-brandCyan/90 h-2"></div><div class="w-1 bg-brandCyan/40 h-5"></div><div class="w-1 bg-brandCyan/80 h-7"></div>
-                        </div>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="flex items-center justify-between pt-1 border-t border-white/5">
-                        <span class="text-[10px] font-mono text-slate-400">9:16 • 60s • YouTube Shorts</span>
-                        <div class="flex items-center gap-2">
-                            <button onclick="event.stopPropagation(); selectClip(0);" class="text-[11px] font-mono bg-slateDark hover:bg-slate-700 text-slate-300 px-2 py-1 rounded transition">Preview</button>
-                            <button onclick="event.stopPropagation(); exportClip(0);" class="text-[11px] font-mono font-bold bg-brandCyan hover:bg-purple-600 text-white px-3 py-1 rounded shadow-md shadow-purple-500/20 transition flex items-center gap-1 cursor-pointer">
-                                <span>Export MP4</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Clip 2 -->
-                <div onclick="selectClip(1);" class="clip-card glass-panel p-3 rounded-2xl flex flex-col gap-2 border border-white/10 hover:border-white/20 cursor-pointer transition relative group">
-                    <div class="flex items-start justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded">95/100 Viral</span>
-                            <span class="text-[10px] font-mono bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded">Founder Secret</span>
-                        </div>
-                        <span class="text-xs font-mono text-slate-400">14:00 - 15:00</span>
-                    </div>
-
-                    <p class="font-display font-bold text-xs text-white leading-snug group-hover:text-brandCyan transition">The 3-Person Billion Dollar Company Blueprint</p>
-
-                    <div class="flex items-center justify-between pt-1 border-t border-white/5">
-                        <span class="text-[10px] font-mono text-slate-400">9:16 • 60s • YouTube Shorts</span>
-                        <div class="flex items-center gap-2">
-                            <button onclick="event.stopPropagation(); selectClip(1);" class="text-[11px] font-mono bg-slateDark hover:bg-slate-700 text-slate-300 px-2 py-1 rounded transition">Preview</button>
-                            <button onclick="event.stopPropagation(); exportClip(1);" class="text-[11px] font-mono font-bold bg-brandCyan hover:bg-purple-600 text-white px-3 py-1 rounded shadow-md shadow-purple-500/20 transition flex items-center gap-1 cursor-pointer">
-                                <span>Export MP4</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Clip 3 -->
-                <div onclick="selectClip(2);" class="clip-card glass-panel p-3 rounded-2xl flex flex-col gap-2 border border-white/10 hover:border-white/20 cursor-pointer transition relative group">
-                    <div class="flex items-start justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded">92/100 Viral</span>
-                            <span class="text-[10px] font-mono bg-sky-500/10 text-sky-400 px-1.5 py-0.5 rounded">High Retention</span>
-                        </div>
-                        <span class="text-xs font-mono text-slate-400">25:10 - 26:10</span>
-                    </div>
-
-                    <p class="font-display font-bold text-xs text-white leading-snug group-hover:text-brandCyan transition">How Autonomous Agents Actually Make Money</p>
-
-                    <div class="flex items-center justify-between pt-1 border-t border-white/5">
-                        <span class="text-[10px] font-mono text-slate-400">9:16 • 60s • YouTube Shorts</span>
-                        <div class="flex items-center gap-2">
-                            <button onclick="event.stopPropagation(); selectClip(2);" class="text-[11px] font-mono bg-slateDark hover:bg-slate-700 text-slate-300 px-2 py-1 rounded transition">Preview</button>
-                            <button onclick="event.stopPropagation(); exportClip(2);" class="text-[11px] font-mono font-bold bg-brandCyan hover:bg-purple-600 text-white px-3 py-1 rounded shadow-md shadow-purple-500/20 transition flex items-center gap-1 cursor-pointer">
-                                <span>Export MP4</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Clip 4 -->
-                <div onclick="selectClip(3);" class="clip-card glass-panel p-3 rounded-2xl flex flex-col gap-2 border border-white/10 hover:border-white/20 cursor-pointer transition relative group">
-                    <div class="flex items-start justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded">89/100 Viral</span>
-                            <span class="text-[10px] font-mono bg-red-500/10 text-red-400 px-1.5 py-0.5 rounded">Debate Trigger</span>
-                        </div>
-                        <span class="text-xs font-mono text-slate-400">36:50 - 37:50</span>
-                    </div>
-
-                    <p class="font-display font-bold text-xs text-white leading-snug group-hover:text-brandCyan transition">What OpenAI & Anthropic Won't Tell You</p>
-
-                    <div class="flex items-center justify-between pt-1 border-t border-white/5">
-                        <span class="text-[10px] font-mono text-slate-400">9:16 • 60s • YouTube Shorts</span>
-                        <div class="flex items-center gap-2">
-                            <button onclick="event.stopPropagation(); selectClip(3);" class="text-[11px] font-mono bg-slateDark hover:bg-slate-700 text-slate-300 px-2 py-1 rounded transition">Preview</button>
-                            <button onclick="event.stopPropagation(); exportClip(3);" class="text-[11px] font-mono font-bold bg-brandCyan hover:bg-purple-600 text-white px-3 py-1 rounded shadow-md shadow-purple-500/20 transition flex items-center gap-1 cursor-pointer">
-                                <span>Export MP4</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Pipeline Log Box -->
-            <div class="glass-panel rounded-2xl p-3 flex flex-col gap-1.5 bg-black/40 border border-white/5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[10px] font-mono text-slate-400 uppercase">Neural Engine Telemetry</span>
-                    <span id="pipelineStatusLed" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                </div>
-                <div id="telemetryConsole" class="text-[11px] font-mono text-slate-400 h-16 overflow-y-auto space-y-0.5">
-                    <p class="text-emerald-400">✓ Whisper-V3 Transcription Complete</p>
-                    <p class="text-slate-300">✓ Detected 4 Emotional Viral Spikes</p>
-                    <p class="text-purple-400">✓ Dynamic Face-Lock Target Latent</p>
-                </div>
-            </div>
+            <div id="clipsContainer" class="flex flex-col gap-3"></div>
         </section>
 
     </main>
 
-    <!-- Application Script Block -->
     <script>
-        // --- 1. STATE MANAGEMENT ---
         const appState = {
             selectedSampleIndex: 0,
-            targetDuration: 60,
+            targetDuration: 10, // Default 10s for fast real-time export testing
             aspectRatio: '9:16',
-            faceTracking: true,
-            activePlatform: 'yt',
-            isPlaying: false,
+            isPlaying: true,
             activeClipIndex: 0,
             simulatedTicker: 0,
-            isProcessingPipeline: false
+            hasUploadedVideo: false,
+            captionStyle: 'pop',
+            isRendering: false,
+            activeRecorder: null
         };
 
         const sampleVideos = [
             {
                 title: "Tech Founders Podcast Ep. 42",
-                subtitle: "AI Agents & Future of Work • 48:20",
-                duration: 48 * 60 + 20,
+                duration: 300,
                 subjectType: 'podcast',
-                primaryColor: '#7C3AED',
                 captions: ["STOP BUILDING", "OWN THE WORKFLOW", "THIN AI WRAPPERS", "AGENTS WORK 24/7", "WHILE YOU SLEEP"],
                 clips: [
-                    { title: "Why 99% of AI Wrappers Will Die in 2026", start: 252, end: 312, score: 97, tag: "Contrarian Tech Hook" },
-                    { title: "The 3-Person Billion Dollar Company Blueprint", start: 840, end: 900, score: 95, tag: "Founder Secret" },
-                    { title: "How Autonomous Agents Actually Make Money", start: 1510, end: 1570, score: 92, tag: "High Retention" },
-                    { title: "What OpenAI & Anthropic Won't Tell You", start: 2210, end: 2270, score: 89, tag: "Debate Trigger" }
+                    { title: "Why 99% of AI Wrappers Will Die in 2026", start: 0, score: 97, tag: "Contrarian Hook" },
+                    { title: "The 3-Person Billion Dollar Blueprint", start: 15, score: 95, tag: "Founder Secret" },
+                    { title: "How Autonomous Agents Make Money", start: 30, score: 92, tag: "High Retention" },
+                    { title: "What OpenAI & Anthropic Won't Tell You", start: 45, score: 89, tag: "Debate Trigger" }
                 ]
             },
             {
-                title: "4K Tokyo Street Food & Nightlife",
-                subtitle: "Shinjuku Noon Culinary Tour • 24:15",
-                duration: 24 * 60 + 15,
+                title: "4K Tokyo Street Food",
+                duration: 300,
                 subjectType: 'vlog',
-                primaryColor: '#B88D04',
                 captions: ["HIDDEN TOKYO ALLEY", "ONLY 4 DOLLARS", "INCREDIBLE TEXTURE", "CRISPY OUTSIDE", "JUICY INSIDE"],
                 clips: [
-                    { title: "The $4 Wagyu Ramen Hidden in Shinjuku Alley", start: 120, end: 180, score: 96, tag: "POV Food Reveal" },
-                    { title: "Tokyo's Secret Late Night Tsukemen", start: 540, end: 600, score: 91, tag: "Hidden Tokyo" },
-                    { title: "World's Best Matcha Soufflé Pancake", start: 960, end: 1020, score: 88, tag: "ASMR Magic" },
-                    { title: "Unreal Tokyo Vending Machine Haul", start: 1380, end: 1440, score: 85, tag: "Nightlife POV" }
-                ]
-            },
-            {
-                title: "Full-Stack App in 30 Mins",
-                subtitle: "Next.js + AI SaaS Build • 31:05",
-                duration: 31 * 60 + 5,
-                subjectType: 'coding',
-                primaryColor: '#0EA5E9',
-                captions: ["SKIP THE BOILERPLATE", "DEPLOY IN 300 SECONDS", "ZERO MAINTENANCE", "EDGE RUNTIME"],
-                clips: [
-                    { title: "Build a Full-Stack Generative AI SaaS in 30 Mins", start: 100, end: 160, score: 94, tag: "Fast Setup" },
-                    { title: "Why I Dropped Docker for Serverless Edge", start: 720, end: 780, score: 91, tag: "Architecture" },
-                    { title: "Stop Paying for Vector Databases", start: 1340, end: 1400, score: 88, tag: "Cost Hack" },
-                    { title: "Sub-50ms AI Token Streaming Secrets", start: 1660, end: 1720, score: 93, tag: "Performance" }
+                    { title: "The $4 Wagyu Ramen in Shinjuku", start: 0, score: 96, tag: "POV Food Reveal" },
+                    { title: "Tokyo's Secret Late Night Tsukemen", start: 15, score: 91, tag: "Hidden Tokyo" },
+                    { title: "World's Best Matcha Pancake", start: 30, score: 88, tag: "ASMR Magic" },
+                    { title: "Tokyo Vending Machine Haul", start: 45, score: 85, tag: "Nightlife POV" }
                 ]
             }
         ];
 
-        const platformTrends = {
-            yt: { title: "YouTube Shorts (Live)", horizon: "60s - 90s", captionStyle: "pop", hook: '"Stop doing [Common Mistake] if you want [Result] in 30 days..."', pacing: "Cut every 1.8s + Dynamic Zoom" },
-            tiktok: { title: "TikTok (Trending Algo)", horizon: "30s - 60s", captionStyle: "cyber", hook: '"This simple AI workflow just saved me 40 hours this week..."', pacing: "Jump cuts + Rapid Text Pop" },
-            instagram: { title: "Instagram Reels (Discovery)", horizon: "15s - 45s", captionStyle: "clean", hook: '"Save this exact system before it gets patched..."', pacing: "Clean Transitions + High Contrast" },
-            linkedin: { title: "LinkedIn Video (Professional)", horizon: "60s - 120s", captionStyle: "serif", hook: '"We analyzed 10,000 workflows. Here is the operational pattern..."', pacing: "Steady framing + Editorial Subtitles" },
-            twitter: { title: "X / Twitter Video (High Velocity)", horizon: "30s - 120s", captionStyle: "serif", hook: '"Unpopular opinion: The traditional way is dead. Here is why..."', pacing: "Immediate Hook + Zero Padding" }
-        };
+        const hiddenVideo = document.getElementById('hiddenSourceVideo');
 
-        // --- 2. FFMPEG INITIALIZATION ---
-        const { createFFmpeg, fetchFile } = FFmpeg;
-        let ffmpeg = null;
-        let isFFmpegReady = false;
-
-        async function initFFmpeg() {
-            try {
-                ffmpeg = createFFmpeg({ corePath: 'https://cdnjs.cloudflare.com/ajax/libs/ffmpeg.wasm/0.11.6/ffmpeg-core.js', log: false });
-                await ffmpeg.load();
-                isFFmpegReady = true;
-                
-                const dot = document.getElementById('ffmpegDot');
-                const txt = document.getElementById('ffmpegText');
-                if (dot && txt) {
-                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-                    txt.innerText = 'Ready to Process';
-                    txt.className = 'text-emerald-400 font-bold';
-                }
-                logTelemetry('✓ FFmpeg WASM Core initialized & ready.');
-            } catch (err) {
-                console.error("FFmpeg Load Error:", err);
-                logTelemetry('⚠ FFmpeg fallback active (Simulated Processing Ready).');
-                isFFmpegReady = false; // We can simulate if browser blocks COOP/COEP
-            }
-        }
-
-        function logTelemetry(msg) {
-            const consoleBox = document.getElementById('telemetryConsole');
-            if (consoleBox) {
-                const p = document.createElement('p');
-                p.className = 'text-slate-300';
-                p.textContent = msg;
-                consoleBox.prepend(p);
-                while (consoleBox.children.length > 5) {
-                    consoleBox.removeChild(consoleBox.lastChild);
-                }
-            }
-        }
-
-        // --- 3. STUDIO ENGINE FUNCTIONS ---
-        function loadSampleVideo(index) {
-            appState.selectedSampleIndex = index;
-            appState.simulatedTicker = 0;
-            updateUI();
-            logTelemetry(`✓ Switched stream to: ${sampleVideos[index].title}`);
-        }
-
+        // --- FILE UPLOAD HANDLER ---
         function handleFileUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
-            
-            // Register local file in App State
-            const customTitle = file.name.replace(/\.[^/.]+$/, "");
-            sampleVideos[appState.selectedSampleIndex].title = customTitle;
+
+            const fileURL = URL.createObjectURL(file);
+            hiddenVideo.src = fileURL;
+            hiddenVideo.muted = true; // Required for autoplay policies during canvas capture
+            hiddenVideo.loop = true;
+
+            hiddenVideo.onloadedmetadata = () => {
+                appState.hasUploadedVideo = true;
+                const dur = Math.max(10, Math.floor(hiddenVideo.duration));
+                
+                // Update clip timestamps dynamically based on uploaded video length
+                const step = Math.floor(dur / 4);
+                sampleVideos[appState.selectedSampleIndex].title = file.name.replace(/\.[^/.]+$/, "");
+                sampleVideos[appState.selectedSampleIndex].duration = dur;
+                sampleVideos[appState.selectedSampleIndex].clips.forEach((c, idx) => {
+                    c.start = Math.min(idx * step, Math.max(0, dur - appState.targetDuration));
+                });
+
+                document.getElementById('uploadedFileName').innerText = file.name;
+                document.getElementById('sourceTypeBadge').innerText = 'LOCAL VIDEO LOADED';
+                document.getElementById('sourceTypeBadge').className = 'text-emerald-400 font-mono text-[10px] font-bold';
+                
+                hiddenVideo.currentTime = 0;
+                hiddenVideo.play();
+                appState.isPlaying = true;
+                updatePlayButtonUI();
+                updateUI();
+                openToast("Video Loaded", "Ready to crop & download real clips", "success");
+            };
+        }
+
+        function loadSampleVideo(index) {
+            appState.hasUploadedVideo = false;
+            hiddenVideo.pause();
+            hiddenVideo.removeAttribute('src');
+            appState.selectedSampleIndex = index;
+            appState.simulatedTicker = 0;
+            document.getElementById('sourceTypeBadge').innerText = 'SAMPLE STREAM';
+            document.getElementById('sourceTypeBadge').className = 'text-amber-400 font-mono text-[10px]';
             updateUI();
-            logTelemetry(`✓ Loaded local file: ${file.name}`);
+            openToast("Sample Loaded", sampleVideos[index].title, "info");
         }
 
         function setClipLength(seconds) {
             appState.targetDuration = seconds;
-            document.querySelectorAll('#dur-15, #dur-30, #dur-60, #dur-90').forEach(btn => {
-                btn.className = 'py-1.5 rounded-lg border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-mono text-slate-400 transition';
+            [10, 15, 30, 60].forEach(sec => {
+                const btn = document.getElementById(`dur-${sec}`);
+                if (btn) {
+                    btn.className = sec === seconds
+                        ? 'py-1.5 rounded-lg border border-brandCyan/50 bg-brandCyan/10 text-white font-mono font-bold text-xs transition'
+                        : 'py-1.5 rounded-lg border border-white/10 bg-slateDark/40 text-xs font-mono text-slate-400 transition';
+                }
             });
-            const activeBtn = document.getElementById(`dur-${seconds}`);
-            if (activeBtn) {
-                activeBtn.className = 'py-1.5 rounded-lg border border-brandCyan/50 bg-brandCyan/10 text-white font-mono font-bold text-xs shadow-inner transition';
-            }
-            logTelemetry(`✓ Target clip duration set to ${seconds}s`);
+            renderClipCards();
         }
 
         function setAspectRatio(ratio) {
             appState.aspectRatio = ratio;
-            document.querySelectorAll('#ratio-9-16, #ratio-1-1, #ratio-4-5, #ratio-16-9').forEach(btn => {
-                btn.className = 'p-2.5 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-left transition group';
-            });
-            const activeBtn = document.getElementById(`ratio-${ratio.replace(':', '-')}`);
-            if (activeBtn) {
-                activeBtn.className = 'p-2.5 rounded-xl border border-brandCyan bg-brandCyan/15 text-left transition group';
-            }
-
-            const canvasTag = document.getElementById('canvasAspectTag');
-            if (canvasTag) canvasTag.innerText = ratio;
-
-            const safeZone = document.getElementById('safeZoneOverlay');
-            const previewTitle = document.getElementById('previewTitle');
-            if (safeZone) {
-                if (ratio === '9:16') {
-                    safeZone.style.display = 'block';
-                    safeZone.style.width = '240px';
-                    safeZone.style.height = '420px';
-                } else {
-                    safeZone.style.display = 'none';
+            ['9:16', '1:1', '4:5', '16:9'].forEach(r => {
+                const btn = document.getElementById(`ratio-${r.replace(':', '-')}`);
+                if (btn) {
+                    btn.className = r === ratio
+                        ? 'p-2.5 rounded-xl border border-brandCyan bg-brandCyan/15 text-left transition'
+                        : 'p-2.5 rounded-xl border border-white/10 bg-slateDark/40 text-left transition';
                 }
-            }
-            logTelemetry(`✓ Framing aspect ratio shifted to ${ratio}`);
+            });
             setupCanvasDimensions();
-        }
-
-        function toggleFaceTrack() {
-            appState.faceTracking = !appState.faceTracking;
-            const knob = document.getElementById('faceKnob');
-            const toggle = document.getElementById('faceToggle');
-            if (knob && toggle) {
-                if (appState.faceTracking) {
-                    knob.className = 'absolute w-3 h-3 bg-white rounded-full top-1 right-1 transition-transform';
-                    toggle.className = 'w-9 h-5 bg-brandCyan rounded-full relative cursor-pointer transition';
-                } else {
-                    knob.className = 'absolute w-3 h-3 bg-white rounded-full top-1 left-1 transition-transform';
-                    toggle.className = 'w-9 h-5 bg-slate-700 rounded-full relative cursor-pointer transition';
-                }
-            }
-            logTelemetry(`✓ AI Face-Lock toggled: ${appState.faceTracking ? 'ON' : 'OFF'}`);
-        }
-
-        function setPlatform(plat) {
-            appState.activePlatform = plat;
-            document.querySelectorAll('[id^="plat-"]').forEach(btn => {
-                btn.className = 'py-2 px-3 rounded-xl border border-white/10 bg-slateDark/40 hover:bg-slateDark text-xs font-semibold text-slate-300 flex items-center gap-2 transition';
-            });
-            const activeBtn = document.getElementById(`plat-${plat}`);
-            if (activeBtn) {
-                activeBtn.className = 'py-2 px-3 rounded-xl border bg-brandCyan/15 border-brandCyan text-xs font-bold text-white flex items-center gap-2 transition';
-            }
-
-            const meta = platformTrends[plat];
-            if (meta) {
-                document.getElementById('trendPlatformTitle').innerText = meta.title;
-                document.getElementById('optimalPacingText').innerText = meta.pacing;
-                document.getElementById('winningHookText').innerText = meta.hook;
-                document.getElementById('captionStyleSelect').value = meta.captionStyle;
-                updateCaptionRender();
-            }
-            logTelemetry(`✓ Platform algorithm calibrated for: ${plat.toUpperCase()}`);
+            renderClipCards();
         }
 
         function updateCaptionRender() {
-            const container = document.getElementById('captionContainer');
-            const style = document.getElementById('captionStyleSelect').value;
-            if (!container) return;
-
-            if (style === 'pop') {
-                container.className = 'caption-text font-display font-extrabold text-white text-center tracking-tight transition-all text-glow';
-                container.style.color = '#FFFFFF';
-            } else if (style === 'cyber') {
-                container.className = 'font-display font-black uppercase tracking-widest text-[#0EA5E9] transition-all drop-shadow-[0_0_15px_rgba(14,165,233,0.8)]';
-            } else if (style === 'clean') {
-                container.className = 'font-sans font-bold text-slate-100 uppercase tracking-wide transition-all bg-black/50 px-3 py-1 rounded-lg border border-white/10';
-            } else if (style === 'serif') {
-                container.className = 'font-serif italic font-extrabold text-white transition-all drop-shadow-md';
-            }
+            appState.captionStyle = document.getElementById('captionStyleSelect').value;
         }
 
         function selectClip(index) {
             appState.activeClipIndex = index;
-            document.querySelectorAll('.clip-card').forEach(card => {
-                card.className = card.className.replace(' border-2 border-brandCyan', ' border border-white/10 hover:border-white/20').replace(' border border-white/10 hover:border-white/20 border-2 border-brandCyan', '');
-            });
-            const cards = document.querySelectorAll('.clip-card');
-            if (cards[index]) {
-                cards[index].className = cards[index].className.replace(' border border-white/10 hover:border-white/20', '') + ' border-2 border-brandCyan';
-            }
             const sample = sampleVideos[appState.selectedSampleIndex];
             const clip = sample.clips[index];
-            if (clip) {
+            
+            if (appState.hasUploadedVideo) {
+                hiddenVideo.currentTime = clip.start;
+                hiddenVideo.play();
+            } else {
                 appState.simulatedTicker = clip.start;
-                openToast("Selected Clip", clip.title, "info");
             }
+            appState.isPlaying = true;
+            updatePlayButtonUI();
+            renderClipCards();
         }
 
         function togglePlayPause() {
             appState.isPlaying = !appState.isPlaying;
+            if (appState.hasUploadedVideo) {
+                appState.isPlaying ? hiddenVideo.play() : hiddenVideo.pause();
+            }
+            updatePlayButtonUI();
+        }
+
+        function updatePlayButtonUI() {
             const icon = document.getElementById('playPauseIcon');
             if (icon) {
                 icon.innerHTML = appState.isPlaying ? '<i data-lucide="pause" class="w-4 h-4"></i>' : '<i data-lucide="play" class="w-4 h-4"></i>';
@@ -810,17 +400,12 @@
 
         function scrubTime(val) {
             const sample = sampleVideos[appState.selectedSampleIndex];
-            appState.simulatedTicker = (val / 100) * sample.duration;
-            updateTimelineScrubber();
-        }
-
-        function updateTimelineScrubber() {
-            const sample = sampleVideos[appState.selectedSampleIndex];
-            const scr = document.getElementById('timelineScrubber');
-            if (scr) scr.value = (appState.simulatedTicker / sample.duration) * 100;
-            
-            const tc = document.getElementById('timecode');
-            if (tc) tc.innerText = `${formatSecs(appState.simulatedTicker)} / ${formatSecs(sample.duration)}`;
+            const targetTime = (val / 100) * sample.duration;
+            if (appState.hasUploadedVideo) {
+                hiddenVideo.currentTime = targetTime;
+            } else {
+                appState.simulatedTicker = targetTime;
+            }
         }
 
         function formatSecs(sec) {
@@ -829,311 +414,315 @@
             return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
         }
 
-        function updateUI() {
-            const sample = sampleVideos[appState.selectedSampleIndex];
-            document.getElementById('previewTitle').innerText = sample.title;
-            createMockWaveforms();
-            setupCanvasDimensions();
-            updateTimelineScrubber();
-        }
-
-        function createMockWaveforms() {
-            const wf = document.getElementById('waveformBars');
-            if (!wf) return;
-            wf.innerHTML = '';
-            for (let i = 0; i < 45; i++) {
-                const bar = document.createElement('div');
-                bar.className = 'w-1 bg-brandCyan/40 rounded-full flex-shrink-0 transition-all duration-300';
-                bar.style.height = `${Math.max(10, Math.sin(i * 0.3) * 100 + Math.random() * 50)}%`;
-                wf.appendChild(bar);
-            }
-        }
-
         function setupCanvasDimensions() {
             const canvas = document.getElementById('studioCanvas');
             if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            
-            if (appState.aspectRatio === '9:16') {
-                canvas.width = 1080;
-                canvas.height = 1920;
-            } else if (appState.aspectRatio === '1:1') {
-                canvas.width = 1080;
-                canvas.height = 1080;
-            } else if (appState.aspectRatio === '4:5') {
-                canvas.width = 1080;
-                canvas.height = 1350;
-            } else {
-                canvas.width = 1920;
-                canvas.height = 1080;
-            }
+            if (appState.aspectRatio === '9:16') { canvas.width = 540; canvas.height = 960; }
+            else if (appState.aspectRatio === '1:1') { canvas.width = 720; canvas.height = 720; }
+            else if (appState.aspectRatio === '4:5') { canvas.width = 640; canvas.height = 800; }
+            else { canvas.width = 960; canvas.height = 540; }
         }
 
-        // Procedural Studio Canvas Render loop
-        function renderCanvas() {
+        function renderClipCards() {
+            const container = document.getElementById('clipsContainer');
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            container.innerHTML = '';
+
+            sample.clips.forEach((clip, idx) => {
+                const isSelected = idx === appState.activeClipIndex;
+                const borderClass = isSelected ? 'border-2 border-brandCyan' : 'border border-white/10 hover:border-white/20';
+                
+                const card = document.createElement('div');
+                card.className = `glass-panel p-3.5 rounded-2xl flex flex-col gap-2.5 ${borderClass} cursor-pointer transition`;
+                card.onclick = () => selectClip(idx);
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded">${clip.score}/100 Viral</span>
+                        <span class="text-xs font-mono text-slate-400">${formatSecs(clip.start)} - ${formatSecs(clip.start + appState.targetDuration)}</span>
+                    </div>
+                    <p class="font-display font-bold text-xs text-white leading-snug">${clip.title}</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-white/5">
+                        <span class="text-[10px] font-mono text-slate-400">${appState.aspectRatio} • ${appState.targetDuration}s</span>
+                        <button onclick="event.stopPropagation(); exportRealVideo(${idx});" class="text-[11px] font-mono font-bold bg-brandCyan hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg shadow-md transition flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Download Video</span>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function updateUI() {
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            document.getElementById('previewTitle').innerText = sample.title;
+            setupCanvasDimensions();
+            renderClipCards();
+        }
+
+        // --- CONTINUOUS CANVAS DRAW LOOP (VIDEO + BURNED-IN CAPTIONS) ---
+        let lastFrameTime = performance.now();
+        function renderLoop(now) {
+            const dt = (now - lastFrameTime) / 1000;
+            lastFrameTime = now;
+
             const canvas = document.getElementById('studioCanvas');
-            if (!canvas) return;
             const ctx = canvas.getContext('2d');
             const sample = sampleVideos[appState.selectedSampleIndex];
             const w = canvas.width;
             const h = canvas.height;
 
-            // 1. Base Studio Background
-            let gradient = ctx.createLinearGradient(0, 0, w, h);
-            gradient.addColorStop(0, '#0D090E');
-            gradient.addColorStop(1, appState.aspectRatio === '9:16' ? '#18111A' : '#140D17');
-            ctx.fillStyle = gradient;
+            ctx.fillStyle = '#0D090E';
             ctx.fillRect(0, 0, w, h);
 
-            // 2. Mock Visual Feed Frame
-            constCenterX = w / 2;
-            constCenterY = h / 2;
-            ctx.save();
+            let currentTimeSec = 0;
 
-            // Zoom effect on cuts
-            const zoom = 1 + Math.sin(dateSeconds() * 0.5) * 0.05;
-            ctx.translate(constCenterX, constCenterY);
-            ctx.scale(zoom, zoom);
-            ctx.translate(-constCenterX, -constCenterY);
+            if (appState.hasUploadedVideo && hiddenVideo.readyState >= 2) {
+                // Draw Center-Cropped Real Uploaded Video Frame
+                currentTimeSec = hiddenVideo.currentTime;
+                const vw = hiddenVideo.videoWidth;
+                const vh = hiddenVideo.videoHeight;
+                const targetAspect = w / h;
+                const videoAspect = vw / vh;
 
-            // Mock Portrait / Subject Drawing
-            ctx.beginPath();
-            ctx.arc(constCenterX, constCenterY - w*0.05, w*0.18, 0, Math.PI * 2);
-            ctx.fillStyle = "#2D1B36";
-            ctx.fill();
+                let sx, sy, sw, sh;
+                if (videoAspect > targetAspect) {
+                    // Video is wider than target -> crop sides (center-focused)
+                    sh = vh;
+                    sw = vh * targetAspect;
+                    sx = (vw - sw) / 2;
+                    sy = 0;
+                } else {
+                    // Video is taller than target -> crop top/bottom
+                    sw = vw;
+                    sh = vw / targetAspect;
+                    sx = 0;
+                    sy = (vh - sh) / 2;
+                }
+                ctx.drawImage(hiddenVideo, sx, sy, sw, sh, 0, 0, w, h);
+            } else {
+                // Draw Animated Procedural Studio Feed
+                if (appState.isPlaying) {
+                    appState.simulatedTicker += dt;
+                    if (appState.simulatedTicker > sample.duration) appState.simulatedTicker = 0;
+                }
+                currentTimeSec = appState.simulatedTicker;
 
-            // Shoulders/Jacket
-            ctx.fillStyle = "#1E1324";
-            ctx.fillRect(constCenterX - w*0.25, constCenterY + w*0.1, w*0.5, h);
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#140D1B');
+                grad.addColorStop(1, '#231333');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
 
-            // Subject Face Oval
-            ctx.beginPath();
-            ctx.ellipse(constCenterX, constCenterY - w*0.05, w*0.07, w*0.09, 0, 0, Math.PI * 2);
-            ctx.fillStyle = "#FFDFD3";
-            ctx.fill();
+                const cx = w / 2;
+                const cy = h / 2;
+                const pulse = 1 + Math.sin(now * 0.004) * 0.03;
 
-            // Grid Layout Framing lines
-            ctx.strokeStyle = "rgba(255,255,255,0.03)";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(w*0.1, h*0.1, w*0.8, h*0.8);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.scale(pulse, pulse);
+                ctx.translate(-cx, -cy);
 
-            // Face-Lock Tracking Box
-            if (appState.faceTracking) {
-                const boxSize = w * 0.22;
-                ctx.strokeStyle = "#10B981";
-                ctx.lineWidth = 4;
-                ctx.strokeRect(constCenterX - boxSize/2, constCenterY - constCenterY*0.2, boxSize, boxSize * 1.2);
-            }
-
-            ctx.restore();
-
-            // 3. Studio Podcast Mic or Accent Graphic
-            if (sample.subjectType === 'podcast') {
-                ctx.fillStyle = "#94a3b8";
-                ctx.fillRect(constCenterX + 38, constCenterY + 15, 6, 45);
+                // Speaker Avatar Graphic
                 ctx.beginPath();
-                ctx.roundRect(constCenterX + 31, constCenterY - 2, 20, 26, 8);
-                ctx.fillStyle = '#cbd5e1';
+                ctx.arc(cx, cy - h * 0.05, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+                ctx.fillStyle = '#3B1E54';
                 ctx.fill();
-            } else if (sample.subjectType === 'coding') {
-                // Floating Code lines in background
-                ctx.font = "11px JetBrains Mono', monospace";
-                ctx.fillStyle = "rgba(14, 165, 233, 0.45)";
-                ctx.fillText("export async function handleRender()", 40, h - 80);
-                ctx.fillText("return reframetoRatio(peaks, +appState.aspectRatio);", 40, h - 60);
-                ctx.fillStyle = "#0284C7";
-                ctx.fillRect(80, h - 40, 200, 4);
+
+                ctx.fillStyle = '#241236';
+                ctx.fillRect(cx - w * 0.28, cy + h * 0.12, w * 0.56, h * 0.4);
+
+                ctx.beginPath();
+                ctx.ellipse(cx, cy - h * 0.06, Math.min(w, h) * 0.09, Math.min(w, h) * 0.11, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#FCD5CE';
+                ctx.fill();
+
+                // Face-Lock Box
+                const boxSize = Math.min(w, h) * 0.34;
+                ctx.strokeStyle = '#10B981';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(cx - boxSize / 2, cy - boxSize * 0.65, boxSize, boxSize * 1.1);
+                ctx.restore();
             }
 
-            // 4. Live Dynamic Caption Word Cycling
-            updateLiveCaptions(dateSeconds());
-
-            // 5. Update Timeline Playhead
-            const playhead = document.getElementById('timelinePlayhead');
-            if (playhead && appState.isPlaying) {
-                appState.simulatedTicker += 0.05;
-                if (appState.simulatedTicker > sample.duration) appState.simulatedTicker = 0;
-            }
-            updateTimelineScrubber();
-
-            requestAnimationFrame(renderCanvas);
-        }
-
-        function dateSeconds() {
-            return performance.now() / 1000;
-        }
-
-        // Cycles through active clip's captions in sync with playback
-        let lastCaptionIdx = -1;
-        function updateLiveCaptions(tick) {
-            const sample = sampleVideos[appState.selectedSampleIndex];
-            const clip = sample.clips[appState.activeClipIndex] || sample.clips[0];
-            const container = document.getElementById('captionContainer');
-            if (!container) return;
-
+            // Draw Burned-In Dynamic Captions Directly on Canvas (Included in Export!)
             const words = sample.captions;
-            const idx = Math.floor(tick * 1.4) % words.length;
+            const captionText = words[Math.floor(currentTimeSec * 1.2) % words.length];
+            drawBurnedCaption(ctx, captionText, w, h);
 
-            if (idx !== lastCaptionIdx) {
-                lastCaptionIdx = idx;
-                container.innerText = words[idx];
+            // Update Scrubber UI
+            const scr = document.getElementById('timelineScrubber');
+            const tc = document.getElementById('timecode');
+            if (scr) scr.value = (currentTimeSec / sample.duration) * 100;
+            if (tc) tc.innerText = `${formatSecs(currentTimeSec)} / ${formatSecs(sample.duration)}`;
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        function drawBurnedCaption(ctx, text, w, h) {
+            ctx.save();
+            const fontSize = Math.floor(w * 0.068);
+            ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const yPos = h * 0.80;
+
+            if (appState.captionStyle === 'clean') {
+                const metrics = ctx.measureText(text);
+                const padX = 24;
+                const boxW = metrics.width + padX * 2;
+                const boxH = fontSize * 1.5;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+                ctx.beginPath();
+                ctx.roundRect(w / 2 - boxW / 2, yPos - boxH / 2, boxW, boxH, 12);
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(text, w / 2, yPos);
+            } else if (appState.captionStyle === 'cyber') {
+                ctx.shadowColor = '#0EA5E9';
+                ctx.shadowBlur = 18;
+                ctx.fillStyle = '#38BDF8';
+                ctx.fillText(text, w / 2, yPos);
+            } else {
+                // Hormozi Bold Pop
+                ctx.lineWidth = Math.max(6, fontSize * 0.16);
+                ctx.strokeStyle = '#000000';
+                ctx.strokeText(text, w / 2, yPos);
+                ctx.fillStyle = '#FACC15';
+                ctx.fillText(text, w / 2, yPos);
             }
+            ctx.restore();
         }
 
-        function runAutoPipeline() {
-            if (appState.isProcessingPipeline) return;
-            appState.isProcessingPipeline = true;
-            
-            const btn = document.getElementById('mainPipelineBtn');
-            const originalHTML = btn.innerHTML;
-            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI Running Pipeline...</span>`;
-            lucide.createIcons();
+        // --- REAL BROWSER MEDIARECORDER VIDEO EXPORT ---
+        function exportRealVideo(clipIndex) {
+            if (appState.isRendering) return;
 
-            logTelemetry('⚙ Initializing AI Multi-Stage Pipeline...');
-
-            setTimeout(() => {
-                logTelemetry('① Running Faster-Whisper ASR Model...');
-            }, 500);
-
-            setTimeout(() => {
-                logTelemetry('② Extracting Viral Facial & Peak Hook Vectors...');
-            }, 1500);
-
-            setTimeout(() => {
-                logTelemetry('③ Applying Dynamic 9:16 Subject Auto-Framing...');
-            }, 2500);
-
-            setTimeout(() => {
-                btn.innerHTML = originalHTML;
-                lucide.createIcons();
-                appState.isProcessingPipeline = false;
-                logTelemetry('✨ Pipeline Complete! 4 Viral Shorts Formatted.');
-                openToast("Pipeline Complete", "Generated 4 Viral Shorts ready for render", "success");
-            }, 3500);
-        }
-
-        // --- 4. REAL FFMPEG VIDEO EXPORT LOGIC ---
-        async function exportClip(clipIndex) {
-            if (!isFFmpegReady) {
-                // Fallback simulation if FFmpeg wasn't initialized due to environment
-                logTelemetry('⚠️ No FFmpeg environment. Exporting Simulation Placeholder.');
-                simulateDownload(clipIndex);
+            const canvas = document.getElementById('studioCanvas');
+            if (!canvas || !canvas.captureStream) {
+                openToast("Unsupported Browser", "Your browser does not support canvas video capture.", "info");
                 return;
             }
 
-            try {
-                openToast("Rendering Clip", "Transcoding through FFmpeg WASM Core...", "info");
-                logTelemetry('🎬 FFmpeg: Starting local transcode...');
+            appState.isRendering = true;
+            const sample = sampleVideos[appState.selectedSampleIndex];
+            const clip = sample.clips[clipIndex];
+            const durationSec = appState.targetDuration;
 
-                const sample = sampleVideos[appState.selectedSampleIndex];
-                const clip = sample.clips[clipIndex];
-                const fileName = `${sample.title.replace(/\s+/g, '_')}_Clip_${clipIndex + 1}.mp4`;
+            // Seek to clip start
+            if (appState.hasUploadedVideo) {
+                hiddenVideo.currentTime = clip.start;
+                hiddenVideo.play();
+            } else {
+                appState.simulatedTicker = clip.start;
+            }
+            appState.isPlaying = true;
+            updatePlayButtonUI();
 
-                // If loading local file, write it to memory
-                const uploadInput = document.getElementById('videoUploadInput');
-                if (uploadInput && uploadInput.files.length > 0) {
-                    const data = await fetchFile(uploadInput.files[0]);
-                    ffmpeg.FS('writeFile', 'input.mp4', data);
-                } else {
-                    // Create an empty memory file placeholder if simulating stream
-                    ffmpeg.FS('writeFile', 'input.mp4', new Uint8Array([]));
-                }
+            // Show Progress Modal
+            const modal = document.getElementById('renderModal');
+            const bar = document.getElementById('renderProgressBar');
+            const pctText = document.getElementById('renderPercentText');
+            document.getElementById('renderClipLabel').innerText = clip.title;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
 
-                // Command to crop and scale based on UI
-                // Example: ffmpeg -i input.mp4 -ss 00:01:00 -t 60 -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" output.mp4
-                const w = appState.aspectRatio === '16:9' ? '1920' : '1080';
-                const h = appState.aspectRatio === '9:16' ? '1920' : appState.aspectRatio === '4:5' ? '1350' : '1080';
+            // Capture 30fps stream from Canvas
+            const stream = canvas.captureStream(30);
+            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+                ? 'video/webm;codecs=vp9'
+                : 'video/webm';
 
-                await ffmpeg.run(
-                    '-i', 'input.mp4',
-                    '-ss', `${clip.start}`,
-                    '-t', `${appState.targetDuration}`,
-                    '-vf', `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=30`,
-                    '-c:v', 'libx264',
-                    '-preset', 'ultrafast',
-                    '-crf', '23',
-                    'output.mp4'
-                );
+            const chunks = [];
+            const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5000000 });
+            appState.activeRecorder = recorder;
 
-                logTelemetry('⚡ FFmpeg: Transcoding finished.');
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
 
-                // Read file from memory and trigger download
-                const data = ffmpeg.FS('readFile', 'output.mp4');
-                const blob = new Blob([data.buffer], { type: 'video/mp4' });
+            recorder.onstop = () => {
+                appState.isRendering = false;
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+
+                if (chunks.length === 0) return;
+
+                const blob = new Blob(chunks, { type: 'video/webm' });
                 const url = URL.createObjectURL(blob);
-                
+                const safeTitle = clip.title.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+                const fileName = `${safeTitle}_${appState.aspectRatio.replace(':', 'x')}.webm`;
+
                 const a = document.createElement('a');
                 a.href = url;
                 a.download = fileName;
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-                openToast("Export Finished", `${fileName} downloaded`, "success");
-            } catch (err) {
-                console.error("FFmpeg Export Error:", err);
-                logTelemetry('❗ FFmpeg Error (Fallback to Download Simulation)');
-                simulateDownload(clipIndex);
-            }
+                openToast("Download Complete", `Saved ${fileName} to Downloads`, "success");
+            };
+
+            recorder.start(250);
+
+            const startTime = performance.now();
+            const interval = setInterval(() => {
+                if (!appState.isRendering) {
+                    clearInterval(interval);
+                    return;
+                }
+                const elapsed = (performance.now() - startTime) / 1000;
+                const pct = Math.min(100, Math.round((elapsed / durationSec) * 100));
+                bar.style.width = `${pct}%`;
+                pctText.innerText = `${pct}%`;
+
+                if (elapsed >= durationSec) {
+                    clearInterval(interval);
+                    if (recorder.state !== 'inactive') recorder.stop();
+                }
+            }, 100);
         }
 
-        function simulateDownload(clipIndex) {
-            const sample = sampleVideos[appState.selectedSampleIndex];
-            const clip = sample.clips[clipIndex];
-            const fileName = `${sample.title.replace(/\s+/g, '_')}_Clip_${clipIndex + 1}.mp4`;
-            
-            // Generate valid tiny MP4 structure placeholder so browser accepts download
-            const buffer = new ArrayBuffer(512);
-            const view = new DataView(buffer);
-            const blob = new Blob([view], { type: 'video/mp4' });
-            
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            
-            openToast("Export Finished", `${fileName} simulated stream downloaded`, "success");
+        function cancelRender() {
+            appState.isRendering = false;
+            if (appState.activeRecorder && appState.activeRecorder.state !== 'inactive') {
+                appState.activeRecorder.stop();
+            }
+            const modal = document.getElementById('renderModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            openToast("Cancelled", "Video export stopped", "info");
+        }
+
+        function runAutoPipeline() {
+            openToast("Clips Ready", "Tap Download Video on any short to save it", "success");
         }
 
         let toastTimeout;
         function openToast(title, message, type = 'info') {
             const toast = document.getElementById('toast');
-            const titleEl = document.getElementById('toastTitle');
-            const msgEl = document.getElementById('toastMessage');
-            const iconEl = document.getElementById('toastIcon');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toastIcon').className = type === 'success'
+                ? 'w-2.5 h-2.5 rounded-full bg-emerald-400'
+                : 'w-2.5 h-2.5 rounded-full bg-brandCyan';
 
-            if (!toast) return;
-
-            titleEl.textContent = title;
-            msgEl.textContent = message;
-
-            if (type === 'success') {
-                iconEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-            } else {
-                iconEl.className = 'w-2.5 h-2.5 rounded-full bg-brandCyan';
-            }
-
-            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.remove('-translate-y-24', 'opacity-0');
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
-                toast.classList.add('translate-y-24', 'opacity-0');
-            }, 4000);
+                toast.classList.add('-translate-y-24', 'opacity-0');
+            }, 3500);
         }
 
-        // Initialization lifecycle
         window.onload = () => {
             lucide.createIcons();
-            initFFmpeg();
-            setPlatform('yt');
             updateUI();
-            requestAnimationFrame(renderCanvas);
+            requestAnimationFrame(renderLoop);
         };
     </script>
 </body>
 </html>
-
